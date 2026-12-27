@@ -102,7 +102,64 @@ def check_reference_isolation():
     print("PASS ADR-0004: reference HR fields in features are never read by the estimator")
 
 
+def check_single_clock_owner():
+    """When server-side camera capture is enabled, legacy /api/frame POSTs must be rejected (409)
+    so browser/perf_counter clock domains can never mix into one estimator buffer."""
+    import json
+    import threading
+    import urllib.error
+    import urllib.request
+    from types import SimpleNamespace
+    sys.path.insert(0, str(ROOT / "app"))
+    import server as srv_mod
+
+    stub = SimpleNamespace(enable_camera=True)
+    httpd = srv_mod.Server(("127.0.0.1", 0), srv_mod.make_handler(stub))
+    th = threading.Thread(target=httpd.serve_forever, daemon=True)
+    th.start()
+    try:
+        url = f"http://127.0.0.1:{httpd.server_address[1]}/api/frame"
+        req = urllib.request.Request(url, data=b"\xff\xd8\xff\xd9", method="POST")
+        try:
+            urllib.request.urlopen(req, timeout=5)
+            raise AssertionError("POST /api/frame should return 409 when enable_camera=True")
+        except urllib.error.HTTPError as e:
+            assert e.code == 409, f"Expected HTTP 409, got {e.code}"
+            body = json.loads(e.read().decode("utf-8"))
+            assert body.get("ok") is False
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    print("PASS single clock owner: /api/frame returns HTTP 409 when server camera capture is active")
+
+
+def check_no_multi_instance_port_sharing():
+    """On Windows SO_REUSEADDR lets a second process bind the same live port and round-robin requests
+    between a healthy instance and a camera-less zombie. Verify a second Server bind is refused."""
+    import os
+    sys.path.insert(0, str(ROOT / "app"))
+    import server as srv_mod
+    if os.name != "nt":
+        print("SKIP multi-instance port-sharing check (Windows-specific SO_REUSEADDR behaviour)")
+        return
+    h = srv_mod.make_handler(None)
+    first = srv_mod.Server(("127.0.0.1", 0), h)
+    try:
+        try:
+            second = srv_mod.Server(("127.0.0.1", first.server_address[1]), h)
+        except OSError:
+            pass
+        else:
+            second.server_close()
+            raise AssertionError("Second Server instance bound to an already-listening Windows port (SO_REUSEADDR hijack risk)")
+    finally:
+        first.server_close()
+    print("PASS Windows exclusive port binding: second server instance on same port is refused")
+
+
 if __name__ == "__main__":
     check_fixed_pixel_mask()
     check_reference_isolation()
+    check_single_clock_owner()
+    check_no_multi_instance_port_sharing()
     print("ALL LIVE ADR CONTRACT CHECKS PASSED")

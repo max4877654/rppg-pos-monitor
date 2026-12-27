@@ -180,7 +180,7 @@ These numbers come from **one participant and one webcam session**; the chest st
 GLOSSARY.md               # Domain glossary (unified language, no implementation details)
 docs/adr/                 # Architecture decision records (README index + TEMPLATE + 0001-0004 live-pipeline ADRs)
 app/
-  server.py                 # stdlib HTTP server + server-side OpenCV capture thread, /stream.mjpg, /api/state, /api/reset, legacy /api/frame, --self-test
+  server.py                 # stdlib HTTP server + server-side OpenCV capture thread, /stream.mjpg, /api/state, /api/reset, legacy /api/frame (--no-camera only; 409 in server-cam mode), exclusive port bind on Windows, --self-test
   static/                   # index.html, style.css, app.js (vanilla JS dashboard, MJPEG preview + overlay canvas + Web Bluetooth)
 src/rppg_monitor/
   pos.py                    # POS core, detrend, HR-band filter, FFT HR + quality metrics

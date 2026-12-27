@@ -12,6 +12,7 @@ Usage:
 """
 import argparse
 import json
+import os
 import sys
 import threading
 import time
@@ -140,7 +141,7 @@ class AppState:
         if bgr is None:
             raise ValueError("Invalid JPEG payload")
         if t_sec is None:
-            t_sec = time.time()
+            t_sec = time.perf_counter()  # monotonic clock, matching server camera loop
         t_sec = float(t_sec)
         with self.lock:
             feats = self.tracker.process(bgr, t_sec)
@@ -255,6 +256,13 @@ def make_handler(state):
                     self._send_json({"ok": True})
                     return
                 if path == "/api/frame":
+                    if getattr(state, "enable_camera", False):
+                        # Single owner of estimator clock: never mix browser POST timestamps with server perf_counter loop.
+                        self._send_json({
+                            "ok": False,
+                            "error": "Server-side camera capture is active; read GET /api/state + /stream.mjpg, or start server with --no-camera for browser frame upload.",
+                        }, status=409)
+                        return
                     t_sec = None
                     hdr = self.headers.get("X-Capture-Time-Ms")
                     if hdr is not None:
@@ -277,14 +285,20 @@ def make_handler(state):
 
 
 class Server(ThreadingHTTPServer):
-    allow_reuse_address = True
+    # On Windows, SO_REUSEADDR (allow_reuse_address=True) lets a SECOND process bind the same
+    # active listening port and split requests between instances. Never allow that here.
+    allow_reuse_address = (os.name != "nt")
     daemon_threads = True
     request_queue_size = 64  # avoid SYN backlog drops under concurrent frame POSTs
 
 
 def run_server(host="127.0.0.1", port=8765, open_browser=False, camera=True, camera_index=0):
     state = AppState(enable_camera=camera, camera_index=camera_index)
-    server = Server((host, port), make_handler(state))
+    try:
+        server = Server((host, port), make_handler(state))
+    except Exception:
+        state.stop_camera()
+        raise
     url = f"http://{host}:{server.server_address[1]}/"
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
@@ -355,7 +369,11 @@ def main():
         self_test()
         return
     print(f"Starting rPPG monitor at http://{args.host}:{args.port}/ (Ctrl+C to stop)")
-    run_server(args.host, args.port, open_browser=not args.no_browser, camera=not args.no_camera, camera_index=args.camera_index)
+    try:
+        run_server(args.host, args.port, open_browser=not args.no_browser, camera=not args.no_camera, camera_index=args.camera_index)
+    except OSError as exc:
+        print(f"ERROR: Cannot listen on {args.host}:{args.port} ({exc}). Another server instance is likely already running on this port. Close it first or pass a different --port.")
+        sys.exit(2)
 
 
 if __name__ == "__main__":
