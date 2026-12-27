@@ -34,18 +34,18 @@
       </div>
 
       <div class="stage" id="stage">
-        <video id="video" autoplay playsinline muted></video>
+        <img id="video" alt="Live server camera stream" />
         <canvas id="overlay" width="640" height="480"></canvas>
         <div id="stagePlaceholder" class="stage-placeholder">
           <div class="placeholder-icon">&#9678;</div>
           <p><strong>Camera is off</strong></p>
-          <p class="muted">Click <em>Start Camera</em> and keep your face steady, facing a light source.<br />Sit ~50&ndash;70 cm from the webcam. Avoid strong backlight.</p>
+          <p class="muted">Click <em>Start Preview</em> to view the server-captured camera stream.<br />Keep your face steady ~50&ndash;70 cm from the webcam; avoid strong backlight.</p>
         </div>
       </div>
 
       <div class="controls">
-        <button id="btnStart" class="btn primary" type="button">Start Camera</button>
-        <button id="btnStop" class="btn" type="button" disabled>Stop</button>
+        <button id="btnStart" class="btn primary" type="button">Start Preview</button>
+        <button id="btnStop" class="btn" type="button" disabled>Stop Preview</button>
         <button id="btnReset" class="btn subtle" type="button">Reset Signal</button>
         <div class="ref-input">
           <label for="refPr">Oximeter PR (optional):</label>
@@ -54,7 +54,7 @@
         </div>
       </div>
       <div id="errorBanner" class="error-banner" hidden></div>
-      <p class="hint">Green box = tracked face. Cyan patches = forehead &amp; cheekbone skin regions (hair, brows and glasses rims excluded, filtered by YCrCb skin colour).</p>
+      <p class="hint">Camera is captured directly on the Python server via OpenCV (avoiding browser re-encoding). Green box = tracked face anchor; cyan boxes = reference skin regions. POS is computed on a fixed YCrCb skin-pixel mask inside the anchor.</p>
     </section>
 
     <section class="card vitals-card">
@@ -73,6 +73,7 @@
         <div id="refCompare" class="ref-compare" hidden></div>
         <div class="ble-box">
           <button id="btnBle" class="btn ble-btn" type="button">Connect HR Strap (BLE)</button>
+          <button id="btnBleScanAll" class="btn ble-btn" type="button" title="Show all nearby BLE advertisements (useful when strap omits 0x180D from primary advertisement)">Scan all BLE</button>
           <span id="bleStatus" class="ble-status">Optional live Bluetooth reference</span>
         </div>
       </div>
@@ -88,7 +89,7 @@
 
       <div class="gate-box">
         <h3>How lock and withholding work</h3>
-        <p>It compares POS and Green-channel signals and locks only when periodicity is strong (peak concentration &ge; 0.58, SNR &ge; 11 dB). Once locked, it tracks a narrow &plusmn;18 bpm band and <strong>bridges brief dips for ~3.5 s</strong> (marked HOLDING) instead of flashing <strong>--</strong>. Persistent weak signal, large motion, darkness or face loss drops the lock and withholds the number.</p>
+        <p>It computes <strong>POS</strong> over a fixed set of facial skin pixels (so skin-mask churn cannot inject fake peaks) and locks only when pulse energy is concentrated in a narrow band (concentration &ge; 0.44, local SNR &ge; 6 dB) and holds steady for 1.5 s. Once locked, it tracks a &plusmn;14 bpm band, follows sustained wide-spectrum shifts, and <strong>bridges brief dips for up to 4 s</strong> (marked HOLDING). Persistent noise, large motion, darkness or face loss drops the lock and withholds the number (<strong>--</strong>).</p>
       </div>
     </section>
 
@@ -103,7 +104,7 @@
     <section class="card plot-card">
       <div class="card-head">
         <h2>Heart-Rate Spectrum</h2>
-        <span class="muted small">0.8&ndash;3.0 Hz search band (48&ndash;180 bpm)</span>
+        <Peak search 53&ndash;140 bpm (spectrum 50&ndash;145 bpm)</span>
       </div>
       <canvas id="specCanvas" class="plot" width="720" height="200"></canvas>
     </section>

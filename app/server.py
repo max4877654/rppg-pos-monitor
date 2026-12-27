@@ -43,7 +43,7 @@ MAX_BODY_BYTES = 8 * 1024 * 1024  # 8 MB cap on incoming JPEG frames
 
 
 class AppState:
-    def __init__(self):
+    def __init__(self, enable_camera=False, camera_index=0):
         self.lock = threading.Lock()
         self.tracker = FaceSkinTracker(detect_every_n=4, ema_alpha=0.35, max_hold_s=0.6)
         self.estimator = RealTimePOSEstimator(window_s=12.0, min_warmup_s=10.0)
@@ -52,6 +52,81 @@ class AppState:
         # Warm OpenCV Haar cascade internals once so the first live frame does not pay ~1.4 s cold start
         self.tracker.process(np.zeros((240, 320, 3), dtype=np.uint8), -10.0)
         self.tracker.reset()
+        self.enable_camera = bool(enable_camera)
+        self.camera_index = int(camera_index)
+        self.cam_running = False
+        self.latest_jpeg = None
+        self.jpeg_seq = 0
+        self.last_state = self.estimator.update(0.0, {"face_found": False, "rgb": None})
+        self.last_state["message"] = "Server camera starting..." if self.enable_camera else "POST frames to /api/frame mode"
+        self._cam_stop = threading.Event()
+        self._cam_thread = None
+        if self.enable_camera:
+            self.start_camera()
+
+    def start_camera(self):
+        if self._cam_thread is not None and self._cam_thread.is_alive():
+            return
+        self._cam_stop.clear()
+        self.cam_running = True
+        self._cam_thread = threading.Thread(target=self._camera_loop, daemon=True)
+        self._cam_thread.start()
+
+    def stop_camera(self):
+        self._cam_stop.set()
+        self.cam_running = False
+        if self._cam_thread is not None:
+            self._cam_thread.join(timeout=3.0)
+
+    def _camera_loop(self):
+        cap = cv2.VideoCapture(self.camera_index, cv2.CAP_DSHOW)
+        if not cap.isOpened():
+            cap.release()
+            cap = cv2.VideoCapture(self.camera_index)
+        if not cap.isOpened():
+            with self.lock:
+                self.last_state = dict(self.last_state)
+                self.last_state["message"] = (
+                    f"Server could not open camera index {self.camera_index}. Close other apps using the camera and restart server."
+                )
+            self.cam_running = False
+            return
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+        cap.set(cv2.CAP_PROP_FPS, 30)
+        try:
+            while not self._cam_stop.is_set():
+                ok, bgr = cap.read()
+                if not ok or bgr is None:
+                    time.sleep(0.02)
+                    continue
+                t_sec = time.perf_counter()
+                t0 = time.perf_counter()
+                with self.lock:
+                    feats = self.tracker.process(bgr, t_sec)
+                    st = self.estimator.update(t_sec, feats)
+                    self.frames_processed += 1
+                    st["face_found"] = bool(feats["face_found"])
+                    st["face_box"] = feats["face_box"]
+                    st["rois"] = feats["rois"]
+                    st["mask_rect"] = feats.get("mask_rect")
+                    st["frame_size"] = [int(bgr.shape[1]), int(bgr.shape[0])]
+                    st["server_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
+                    st["discontinuities"] = self.estimator.discontinuities
+                    st["frames_processed"] = self.frames_processed
+                    self.last_state = st
+                    ok_enc, jpg = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+                    if ok_enc:
+                        self.latest_jpeg = jpg.tobytes()
+                        self.jpeg_seq += 1
+        finally:
+            cap.release()
+            self.cam_running = False
+
+    def get_state(self):
+        with self.lock:
+            return dict(self.last_state)
 
     def reset(self):
         with self.lock:
@@ -129,10 +204,41 @@ def make_handler(state):
             self.wfile.write(data)
             self.wfile.flush()
 
+        def _serve_mjpeg(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            last_seq = -1
+            try:
+                while not state._cam_stop.is_set():
+                    with state.lock:
+                        seq = state.jpeg_seq
+                        buf = state.latest_jpeg
+                    if buf is not None and seq != last_seq:
+                        last_seq = seq
+                        hdr = ("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                               + str(len(buf)) + "\r\n\r\n").encode("ascii")
+                        self.wfile.write(hdr + buf + b"\r\n")
+                        self.wfile.flush()
+                    else:
+                        time.sleep(0.04)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                pass
+            finally:
+                self.close_connection = True
+
         def do_GET(self):
             path = self.path.split("?", 1)[0]
             if path == "/api/health":
                 self._send_json(state.status())
+                return
+            if path == "/api/state":
+                self._send_json(state.get_state())
+                return
+            if path == "/stream.mjpg":
+                self._serve_mjpeg()
                 return
             self._serve_static(path)
 
@@ -176,8 +282,8 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 64  # avoid SYN backlog drops under concurrent frame POSTs
 
 
-def run_server(host="127.0.0.1", port=8765, open_browser=False):
-    state = AppState()
+def run_server(host="127.0.0.1", port=8765, open_browser=False, camera=True, camera_index=0):
+    state = AppState(enable_camera=camera, camera_index=camera_index)
     server = Server((host, port), make_handler(state))
     url = f"http://{host}:{server.server_address[1]}/"
     if open_browser:
@@ -187,6 +293,7 @@ def run_server(host="127.0.0.1", port=8765, open_browser=False):
     except KeyboardInterrupt:
         pass
     finally:
+        state.stop_camera()
         server.shutdown()
         server.server_close()
 
@@ -240,13 +347,15 @@ def main():
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true", help="Do not auto-open default browser")
+    ap.add_argument("--no-camera", action="store_true", help="Do not open local camera on server (POST-frame mode only)")
+    ap.add_argument("--camera-index", type=int, default=0, help="OpenCV camera index for server capture (default 0)")
     ap.add_argument("--self-test", action="store_true", help="Run HTTP API smoke test and exit")
     args = ap.parse_args()
     if args.self_test:
         self_test()
         return
     print(f"Starting rPPG monitor at http://{args.host}:{args.port}/ (Ctrl+C to stop)")
-    run_server(args.host, args.port, open_browser=not args.no_browser)
+    run_server(args.host, args.port, open_browser=not args.no_browser, camera=not args.no_camera, camera_index=args.camera_index)
 
 
 if __name__ == "__main__":

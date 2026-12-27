@@ -71,7 +71,7 @@
     updateReference(lastState ? lastState.hr_bpm : null);
   }
 
-  async function connectBleStrap() {
+  async function connectBleStrap(scanAll = false) {
     const statusEl = $("bleStatus");
     if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
       bleDevice.gatt.disconnect();
@@ -81,8 +81,11 @@
       statusEl.textContent = "Web Bluetooth unavailable here — open http://127.0.0.1 in Microsoft Edge.";
       return;
     }
+    const opts = scanAll
+      ? { acceptAllDevices: true, optionalServices: ["heart_rate"] }
+      : { filters: [{ services: ["heart_rate"] }] };
     try {
-      bleDevice = await navigator.bluetooth.requestDevice({ filters: [{ services: ["heart_rate"] }] });
+      bleDevice = await navigator.bluetooth.requestDevice(opts);
       statusEl.textContent = "Pairing with strap...";
       bleDevice.addEventListener("gattserverdisconnected", onBleDisconnected);
       const server = await bleDevice.gatt.connect();
@@ -93,14 +96,26 @@
       statusEl.textContent = `Paired ${bleDevice.name || "strap"} — waiting for HR...`;
       renderBleStatus();
     } catch (err) {
+      const errInfo = {
+        name: (err && err.name) || "Error",
+        message: (err && err.message) ? String(err.message) : String(err),
+        scanAll: Boolean(scanAll),
+        atMs: Date.now(),
+      };
+      window.__lastBleError = errInfo;
+      const hadDevice = Boolean(bleDevice);
       bleDevice = null;
       bleHr = null;
       renderBleStatus();
       // Graceful user-facing hint (never log to console.error)
-      if (err && err.name === "NotFoundError") {
-        statusEl.textContent = "Strap not selected/found: wear strap to wake it, and disconnect it from iGPSPORT App/head unit first.";
+      if (errInfo.name === "NotFoundError" && hadDevice === false && /cancel/i.test(errInfo.message)) {
+        statusEl.textContent = "BLE selection cancelled (dialog closed without choosing).";
+      } else if (errInfo.name === "NotFoundError") {
+        statusEl.textContent = scanAll
+          ? "No nearby BLE device was chosen/visible (all-devices scan). Check strap power/advertising."
+          : "Strap not found in heart_rate filter. Wake strap on skin, pause iGPSPORT App/bike computer, or try 'Scan all BLE'.";
       } else {
-        statusEl.textContent = "BLE connect cancelled/failed: " + (err && err.message ? err.message : String(err));
+        statusEl.textContent = "BLE connect failed: " + errInfo.message;
       }
     }
   }
@@ -117,60 +132,82 @@
     $("errorBanner").hidden = true;
   }
 
-  async function startCamera() {
-    clearError();
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showError("This browser does not expose getUserMedia. Open the page via http://127.0.0.1 (localhost is a secure context).");
-      return;
-    }
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } },
-        audio: false,
-      });
-    } catch (err) {
-      showError("Camera access failed: " + (err && err.message ? err.message : String(err)) + " — check Windows camera privacy settings and close other apps using the camera.");
-      return;
-    }
-    video.srcObject = stream;
-    await video.play();
-    await fetch("/api/reset", { method: "POST" });
+  let previewWorker = null;
+  let previewTimer = null;
+  let lastPolledFrameCount = -1;
+  let lastPollPerf = performance.now();
 
+  async function pollState() {
+    if (!window.__rppgDebug.running) return;
+    try {
+      const resp = await fetch("/api/state", { cache: "no-store" });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const data = await resp.json();
+      consecutiveErrors = 0;
+      clearError();
+      lastState = data;
+      window.__rppgDebug.lastState = data;
+      window.__rppgDebug.lastServerMs = data.server_ms;
+      const now = performance.now();
+      const fc = data.frames_processed || 0;
+      if (lastPolledFrameCount >= 0 && now - lastPollPerf > 350) {
+        const instFps = Math.max(0, ((fc - lastPolledFrameCount) * 1000) / (now - lastPollPerf));
+        $("fpsPill").textContent = instFps.toFixed(1) + " fps";
+        lastPolledFrameCount = fc;
+        lastPollPerf = now;
+      } else if (lastPolledFrameCount < 0) {
+        lastPolledFrameCount = fc;
+        lastPollPerf = now;
+      }
+      window.__rppgDebug.framesSent = fc;
+      if (data && Object.prototype.hasOwnProperty.call(data, "quality")) {
+        drawOverlay(data);
+        updateVitals(data);
+      }
+    } catch (err) {
+      consecutiveErrors += 1;
+      window.__rppgDebug.errors += 1;
+      if (consecutiveErrors >= 4) {
+        showError("Lost connection to local processing server (" + (err.message || err) + "). Is app/server.py still running?");
+      }
+    }
+  }
+
+  function startCamera() {
+    clearError();
+    if (window.__rppgDebug.running) return;
+    const v = $("video");
+    v.src = "/stream.mjpg?t=" + Date.now();
     $("stage").classList.add("active");
-    $("streamPill").textContent = "Camera live";
+    $("streamPill").textContent = "Server camera live";
     $("streamPill").className = "stream-pill live";
     $("btnStart").disabled = true;
     $("btnStop").disabled = false;
-    $("fpsPill").textContent = "sending...";
+    $("fpsPill").textContent = "server cam";
     window.__rppgDebug.running = true;
-    lastFpsStamp = performance.now();
-    lastFpsCount = 0;
-    // Use a Web Worker timer: window.setInterval is clamped to 1000 ms in hidden/background tabs
-    // (e.g. remote-desktop / occluded window), whereas dedicated worker timers keep 66 ms cadence.
+    lastPolledFrameCount = -1;
+    pollState();
     try {
-      const blob = new Blob(["setInterval(() => postMessage(0), 66);"], { type: "application/javascript" });
-      worker = new Worker(URL.createObjectURL(blob));
-      worker.onmessage = () => sendFrame();
+      const blob = new Blob(["setInterval(() => postMessage(0), 300);"], { type: "application/javascript" });
+      previewWorker = new Worker(URL.createObjectURL(blob));
+      previewWorker.onmessage = () => { pollState(); };
     } catch (e) {
-      timer = setInterval(sendFrame, 66);
+      previewTimer = setInterval(pollState, 300);
     }
   }
 
   function stopCamera() {
-    if (worker) { worker.terminate(); worker = null; }
-    if (timer) { clearInterval(timer); timer = null; }
-    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
-    video.srcObject = null;
+    if (previewWorker) { previewWorker.terminate(); previewWorker = null; }
+    if (previewTimer) { clearInterval(previewTimer); previewTimer = null; }
+    $("video").removeAttribute("src");
     $("stage").classList.remove("active");
-    $("streamPill").textContent = "Camera idle";
+    $("streamPill").textContent = "Preview paused";
     $("streamPill").className = "stream-pill idle";
     $("fpsPill").textContent = "-- fps";
     $("btnStart").disabled = false;
     $("btnStop").disabled = true;
     window.__rppgDebug.running = false;
     clearOverlay();
-    fetch("/api/reset", { method: "POST" }).catch(() => {});
-    setIdleVitals();
   }
 
   async function resetSignal() {
@@ -183,63 +220,10 @@
   function setIdleVitals(msg) {
     updateVitals({
       hr_bpm: null, quality: "warming",
-      message: msg || "Camera stopped. Press Start Camera to begin.",
+      message: msg || "Preview stopped. Press Start Preview to view camera stream.",
       buffer_s: 0, fs: 0, skin_ratio: 0, peak_concentration: 0, snr_db: 0, motion: 0,
       waveform: [], freqs_bpm: [], power_norm: [], peak_hr: null, face_found: false,
     });
-  }
-
-  async function sendFrame() {
-    if (!stream || inFlight || video.readyState < 2) return;
-    const now = performance.now();
-    if (now - lastCaptureTs < 60) return; // cap ~16 Hz
-    lastCaptureTs = now;
-    inFlight = true;
-    try {
-      const w = video.videoWidth || 640;
-      const h = video.videoHeight || 480;
-      if (offCanvas.width !== w || offCanvas.height !== h) { offCanvas.width = w; offCanvas.height = h; }
-      offCtx.drawImage(video, 0, 0, w, h);
-      // Synchronous toDataURL avoids Chromium's hidden-tab async timer throttling of canvas.toBlob
-      // (measured toBlob latency jumping from 3 ms to >1000 ms after ~8 s in occluded windows).
-      const dataUrl = offCanvas.toDataURL("image/jpeg", 0.85);
-      const bin = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-
-      const resp = await fetch("/api/frame", {
-        method: "POST",
-        headers: { "Content-Type": "image/jpeg", "X-Capture-Time-Ms": String(now) },
-        body: bytes,
-      });
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      const data = await resp.json();
-      consecutiveErrors = 0;
-      clearError();
-      framesSent += 1;
-      lastState = data;
-      window.__rppgDebug.framesSent = framesSent;
-      window.__rppgDebug.lastState = data;
-      window.__rppgDebug.lastServerMs = data.server_ms;
-      lastFpsCount += 1;
-      const tEnd = performance.now();
-      if (tEnd - lastFpsStamp >= 1000) {
-        measuredFps = (lastFpsCount * 1000) / (tEnd - lastFpsStamp);
-        $("fpsPill").textContent = measuredFps.toFixed(1) + " fps";
-        lastFpsStamp = tEnd;
-        lastFpsCount = 0;
-      }
-      drawOverlay(data);
-      updateVitals(data);
-    } catch (err) {
-      consecutiveErrors += 1;
-      window.__rppgDebug.errors += 1;
-      if (consecutiveErrors >= 3) {
-        showError("Lost connection to local processing server (" + (err.message || err) + "). Is app/server.py still running?");
-      }
-    } finally {
-      inFlight = false;
-    }
   }
 
   function clearOverlay() {
@@ -419,9 +403,12 @@
 
   $("btnStart").addEventListener("click", startCamera);
   $("btnStop").addEventListener("click", stopCamera);
-  $("btnBle").addEventListener("click", connectBleStrap);
+  $("btnBle").addEventListener("click", () => { connectBleStrap(false); });
+  $("btnBleScanAll").addEventListener("click", () => { connectBleStrap(true); });
   $("btnReset").addEventListener("click", resetSignal);
   $("showRois").addEventListener("change", () => { if (lastState) drawOverlay(lastState); });
   $("refPr").addEventListener("input", () => { if (lastState) updateReference(lastState.hr_bpm); });
-  window.addEventListener("beforeunload", () => { if (stream) stream.getTracks().forEach((t) => t.stop()); });
+  window.addEventListener("beforeunload", () => { if (window.__rppgDebug.running) stopCamera(); });
+  // Server-side camera mode: auto-subscribe to preview and state polling on page load.
+  startCamera();
 })();

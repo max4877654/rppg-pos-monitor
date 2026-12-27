@@ -2,7 +2,7 @@
 
 A self-contained implementation of **remote photoplethysmography (rPPG)** heart-rate estimation using the **Plane-Orthogonal-to-Skin (POS)** algorithm, with:
 
-1. **A real-time browser GUI monitor** (`app/`) that opens your webcam, tracks the face and three skin regions live, computes a causal POS signal, and **withholds the reading (`--`) when signal quality is too poor** instead of displaying a plausible-looking guess.
+1. **A real-time browser GUI monitor** (`app/`) where the Python server captures your webcam directly via OpenCV (avoiding browser video re-encoding and tab throttling), tracks a stable skin-pixel region on your face, computes a POS pulse signal, and **withholds the reading (`--`) when signal quality is too poor** instead of displaying a plausible-looking guess.
 2. **Reproducible offline benchmarks** on the public **OSF-rPPG** dataset (63 full recordings) plus a face-video demo script on **UBFC-rPPG**.
 
 > **Disclaimer:** Research / educational software only. Not a medical device and must never be used for clinical diagnosis, dosage or triage.
@@ -30,27 +30,30 @@ python app/server.py
 
 ### How to use the dashboard
 
-1. Click **Start Camera** and allow browser camera access. Sit ~50–70 cm from the webcam, facing steady room light (avoid strong backlight).
-2. The green box is the tracked face; the three cyan boxes are skin ROIs on the **forehead** and **left/right cheekbones below eyeglass rims**, filtered by a YCrCb skin-colour gate to exclude hair, eyebrows and frame edges.
+1. Open `http://127.0.0.1:8765/` — preview and vitals start automatically (or click **Start Preview**). The page needs **no browser camera permission**: the Python server itself opens the webcam with OpenCV (DirectShow MJPEG on Windows, native fallback elsewhere) and streams preview frames via `/stream.mjpg` while serving live vitals at `/api/state`.
+   - Close other apps (Zoom / Teams / another camera tool) before starting so the server can open the webcam. If camera index `0` is not your webcam, pass `--camera-index 1` (or `--camera-index 2`).
+   - Optional legacy mode: `--no-camera` runs the server without opening hardware and accepts browser-posted JPEG frames on `POST /api/frame`.
+2. Sit ~50–70 cm from the webcam, facing steady room light (a desk lamp in front works much better than a dim room). The green box is the smoothed face anchor and the three cyan boxes show reference skin regions; the POS signal is computed over a **fixed set of YCrCb skin pixels** inside the anchor (the pixel set is not re-selected every frame, avoiding mask-churn step artefacts).
 3. Hold still for **~10 s** while the 12-second sliding buffer warms up.
-4. Watch the quality badge (two-stage **acquire → track** lock):
-   - **Acquisition** compares POS and Green-channel traces and locks only when periodicity is strong (`peak concentration ≥ 0.58` and `spectral SNR ≥ 11 dB`).
-   - **GOOD** (green) — locked and tracking a narrow ±18 bpm band cleanly.
-   - **FAIR** (yellow) — locked but signal is moderate.
-   - **HOLDING** (yellow) — brief signal dip bridged by holding the last locked estimate (leaky budget up to **~3.5 s** before dropping lock).
-   - **LOW · WITHHELD** (red) — reading replaced by **`--`** when no lock is present and periodicity is weak, motion is high (`> 5.5`), ROI is very dark (`mean green < 28`) or skin coverage is poor.
+4. Watch the quality badge (strict **acquire** → lenient **track** lock on POS):
+   - **Acquisition** requires narrowband peak concentration `≥ 0.44` (power within ±4.5 bpm of peak over 50–145 bpm power), local sideband SNR `≥ 6.0 dB`, and consistent peaks for **1.5 s**.
+   - **GOOD** (green) — locked and tracking cleanly.
+   - **FAIR** (yellow) — locked with moderate SNR, following a sustained wide-spectrum peak shift, or holding during a brief dip.
+   - **HOLDING** (yellow) — brief signal dip bridged by a leaky budget up to **4 s** before dropping lock.
+   - **LOW · WITHHELD** (red) — reading replaced by **`--`** when no lock is present and concentration/SNR are insufficient, motion is high, or skin mask coverage collapses (`< 0.15`).
 5. Optional reference comparison (never fed into the algorithm):
    - **Bluetooth HR strap (live, recommended):** click **Connect HR Strap (BLE)** and pick a standard Bluetooth Low Energy `heart_rate` strap. Requires Edge/Chrome on `http://127.0.0.1` (secure context) and Windows Bluetooth enabled. Shows live reference HR, signed difference and reference age; marks reference stale after 8 s without packets. Note that many straps allow only one Bluetooth host at a time — disconnect the strap from iGPSPORT App / head unit first.
    - **Manual oximeter PR:** type a finger-oximeter reading into **Oximeter PR** (labelled as manual / unsynchronised).
-6. Click **Stop** to release the camera immediately.
+6. Click **Stop Preview** to pause browser video display; **close the server console window (or Ctrl+C)** to stop the server and release the webcam hardware.
 
-**Privacy:** frames are posted only to `127.0.0.1` (your own machine), processed in RAM, and **never written to disk or uploaded**.
+**Privacy:** frames are captured by your local Python process, processed in RAM only, and **never written to disk or uploaded**. Only the MJPEG preview and numeric JSON travel over loopback (`127.0.0.1`) to the browser tab.
 
 ### Run unit and server smoke tests
 
 ```bash
 python -m unittest discover -s tests -v
 python app/server.py --self-test
+python scripts/validate_live_contracts.py
 ```
 
 ---
@@ -128,44 +131,68 @@ From `results/lighting_summary.json`. Fixed cheekbone ROI, locked manual exposur
 
 Key honest takeaways:
 
-- **All three conditions had low spectral peak concentration (0.11–0.19)** under their offline concentration metric, which is why quality gating matters. (Note: the live monitor later switched to overlap-mean POS + Hann window where concentrations are on a higher scale and the acquisition threshold is `conc ≥ 0.58`, so these offline numbers are not numerically comparable to live tiles.)
+- **All three conditions had low spectral peak concentration (0.11–0.19)** under their offline concentration metric, which is why quality gating matters. (Note: the live monitor uses a different POS + periodogram pipeline with fixed-skin-pixel input and `conc ≥ 0.44` over a 50–145 bpm band, so these offline numbers are not numerically comparable to live tiles.)
 - Dim full-clip HR (71.78 bpm) happened to sit near the pre-recording oximeter reading (68 bpm), but short 10 s windows jumped by SD **17.39 bpm**.
 - Colored produced a spurious **47.27 bpm** full-clip peak with window SD **22.03 bpm**. **Confounds:** Colored was not a pure wavelength ablation — brightness, contrast and glasses condition also differed, and PR reference was manual.
 
 ---
 
-## 4. What the live monitor actually does differently
+## 4. Live monitor design, validation and measured limits
+
+### Architecture and algorithm vs offline scripts
 
 | Component | Offline scripts / datasets | Live web monitor (`app/`, `src/rppg_monitor/`) |
 |---|---|---|
-| Face & ROI | Static frame-0 box or pre-extracted dataset ROI columns | Live Haar detection every 4 frames + IoU preference + EMA smoothing, 3 anatomical skin patches + YCrCb skin mask |
-| Filtering / causality | Offline zero-phase `filtfilt` on full trace | Causal 12 s sliding buffer of live observations, uniform-time interpolation, POS + band-pass on buffer only |
-| Continuity handling | N/A (fixed trace) | Resets buffer only after **> 2.0 s** gap or non-monotonic clock (short 0.5 s hiccups are interpolated, not discarded) |
-| Output policy | Computes HR regardless of quality | **Two-stage lock + quality gate**: acquires best of POS / Green (conc ≥ 0.58, SNR ≥ 11 dB), tracks ±18 bpm with EMA smoothing and ~3.5 s hold budget, withholds (`--`) on sustained failure |
+| Capture | Dataset files / `.npy` or MP4 frames | **Python server-side OpenCV `VideoCapture`** (~15 fps on test USB webcam), never re-encoded by browser canvas |
+| Face & skin input | Static frame-0 box or dataset ROI columns | Haar frontal face + IoU preference, damped position/size EMA, slow anchor box; **fixed YCrCb skin-pixel index set** reused frame-to-frame (rebuilt only on >35 px head translation or reset) |
+| Pulse signal & spectrum | Offline POS on full trace, zero-phase `filtfilt` | Causal 12 s sliding buffer of RGB means interpolated to uniform `fs`, `pos_from_rgb` (overlap-add mean POS) + 3rd-order 0.85–2.5 Hz bandpass, full-window Hann periodogram |
+| Continuity handling | N/A | Resets buffer on **> 2.0 s** gap or non-monotonic clock |
+| Output policy | Reports peak regardless of quality | **Strict acquire / lenient track**: acquire at `conc ≥ 0.44`, local SNR `≥ 6 dB`, 1.5 s debounce; track ±14 bpm with EMA, wide-peak shift following and 4 s leaky hold budget; withhold (`--`) on sustained noise, large motion or face loss |
 
-Real-time browser and Windows HTTP pitfalls solved while building this (documented in `docs/METHODS.md`):
+Why server-side capture instead of browser `getUserMedia`? On the test webcam (`USB2.0 HD UVC`), browser `<video>` + canvas JPEG/PNG capture added non-uniform delivery intervals and re-compression, and Haar moving-box ROIs + per-frame skin-mask re-selection produced spurious 55–62 bpm locks even while BLE strap HR was ~80 bpm. Moving capture into the Python OpenCV thread and fixing the skin-pixel set eliminated that failure mode in live testing.
 
-- **Chromium background/occluded tab throttling** clamps `setInterval` to 1000 ms and stretches async `canvas.toBlob` to >1000 ms after ~8 s. The app therefore drives capture from a **Web Worker timer** and encodes frames with **synchronous `canvas.toDataURL`** converted to `Uint8Array`.
-- **Python `http.server` TCP stalls**: `disable_nagle_algorithm = True` (`TCP_NODELAY`), buffered `wbufsize` responses with explicit `flush()`, `Connection: close` per frame POST, and `request_queue_size = 64` avoid multi-second Nagle/backlog stalls.
+### Live validation results (measured, single participant, 2026-12-27 — not clinical accuracy)
 
----
+Three live/recorded checks were run with a concurrently worn Bluetooth chest strap as reference (reference is display/scoring-only and never enters POS or peak selection):
+
+1. **End-to-end live browser GUI test (60 s, server-side OpenCV capture, POS on fixed skin pixels):**
+   - Two-second snapshots over 60 s: reading displayed on **26/30 samples (87% coverage)**.
+   - In-coverage **MAE = 6.42 bpm** against concurrent BLE strap reading; **22/26 (85%) within ±10 bpm**.
+   - Resting opening segment (~first 12 s of run): UI readings **75–81 bpm** vs BLE **77–79 bpm** (0–2 bpm error at most snapshots).
+   - **Observed limitations:** during one rapid HR rise the tracker held ~66 bpm for ~4 s while BLE rose toward ~87 bpm (holding lag during motion/transition), and later briefly overestimated by ~7 bpm (88–93 vs ~82–86). Max single-sample error was 20.9 bpm.
+2. **Uncompressed recorded-buffer replay (62 s session where BLE HR swung ~74 → 109 bpm):**
+   - Offline simulation of the live tracker settings gave **83% coverage**, **6.75 bpm MAE** vs instantaneous interpolated BLE.
+   - On pure Gaussian white-noise synthetic inputs, false locks were **3/60** in multi-trial offline checks (unit test bound ≤3/20).
+3. **120 s live endurance run (foreground dashboard tab, BLE reference fresh on 60/60 samples, BLE range 73–92 bpm):**
+   - **49/60 samples reported (81.7% coverage)**; longest single withheld span **~22 s** (t ≈ 48–68 s, where concentration dropped to 0.17–0.37 while strap HR fell 90 → 76 bpm, so the strict acquire gate correctly withheld rather than guessing).
+   - In-coverage **MAE = 2.37 bpm**, mean bias **−0.11 bpm**, median error **−0.30 bpm**; **45/49 (92%) within ±5 bpm** and **48/49 (98%) within ±10 bpm**.
+   - **Observed limitations:** one ~2 s transient spike at t ≈ 108 s reached **97.0 bpm vs strap 80 bpm (17.0 bpm max single-sample error)** during a momentary raw-spectrum jump before returning to ~82 bpm; first 60 s coverage was 80.0% (MAE 1.60 bpm) and last 60 s 83.3% (MAE 3.10 bpm), so accuracy is **not uniformly flat over time**. The dashboard UI value tracked the server state on every reported sample (rounded to integer bpm).
+
+These numbers come from **one participant and one webcam session**; the chest strap itself smooths/lags rapid heart-rate changes. They demonstrate a working engineering prototype with honest withholding behaviour — **not** medical-device accuracy.
+
+### Unit, server and ADR contract tests
+
+`python -m unittest discover -s tests -v` runs **8 tests** (offline POS accuracy/sub-bin peak interpolation, clean-pulse lock, white-noise withholding, lock bridging of brief dips and drop on sustained noise, gap reset, face-loss flag, ROI geometry); `python app/server.py --self-test` tests HTTP endpoints without touching camera hardware. `python scripts/validate_live_contracts.py` runs offline synthetic checks for the accepted ADR contracts: fixed skin-pixel set identity `(mask_rect, mask_flat_idx)` never churns per frame or on small drift and rebuilds only after large displacement settling or reset (**ADR-0002**), and injecting reference-HR fields into estimator features changes none of its outputs (**ADR-0004**).
 
 ## 5. Repository layout
 
 ```text
+GLOSSARY.md               # Domain glossary (unified language, no implementation details)
+docs/adr/                 # Architecture decision records (README index + TEMPLATE + 0001-0004 live-pipeline ADRs)
 app/
-  server.py                 # stdlib HTTP server + OpenCV decode, /api/health, /api/reset, /api/frame, --self-test
-  static/                   # index.html, style.css, app.js (vanilla JS dashboard, mirrored canvas overlay)
+  server.py                 # stdlib HTTP server + server-side OpenCV capture thread, /stream.mjpg, /api/state, /api/reset, legacy /api/frame, --self-test
+  static/                   # index.html, style.css, app.js (vanilla JS dashboard, MJPEG preview + overlay canvas + Web Bluetooth)
 src/rppg_monitor/
   pos.py                    # POS core, detrend, HR-band filter, FFT HR + quality metrics
-  tracker.py                # FaceSkinTracker: Haar + EMA + 3 skin ROIs + YCrCb skin mask
-  realtime.py               # RealTimePOSEstimator: sliding buffer, continuity guard, quality gate
+  tracker.py                # FaceSkinTracker: Haar + damped EMA anchor + fixed-pixel YCrCb skin mask
+  realtime.py               # RealTimePOSEstimator: POS sliding buffer, conc/SNR gates, track & hold budget
 scripts/
   fetch_osf_rppg.py         # Lightweight downloader for OSF color_signals + ground_truth
   run_osf_pos.py            # Full offline POS benchmark, baselines, bootstrap CIs and figures
   face_video_pos.py         # Offline face-video POS + oximeter reference MP4 renderer
+  validate_live_contracts.py # Offline synthetic checks for ADR-0002 (fixed skin-pixel set) and ADR-0004 (reference isolation)
 tests/
-  test_pos_realtime.py      # Unit tests (POS accuracy, noise gating, gap reset, ROI geometry)
+  test_pos_realtime.py      # Unit tests (8 tests: POS accuracy, lock, noise gating, hold/drop, reset, geometry)
 results/
   osf_pos/                  # Verified OSF metrics JSON/CSV, manifest and figures
   lighting_summary.json     # Clean home-lighting summary (no thumbnails or personal paths)
