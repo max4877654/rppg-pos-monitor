@@ -1,0 +1,258 @@
+{
+  "full_video": {
+    "num_observations": 63,
+    "mae_bpm": 8.38348606921606,
+    "rmse_bpm": 14.587103568310168,
+    "mape_percent": 11.61759594260976,
+    "pearson_r": 0.4868612626420615,
+    "mean_pos_fps": 15400.448872230158,
+    "total_pos_runtime_seconds": 7.436924300000011,
+    "unique_experiment_ids": 43,
+    "duration_min_s": 69.0,
+    "duration_median_s": 75.0,
+    "duration_mean_s": 84.3015873015873,
+    "duration_max_s": 136.0,
+    "constant_baseline_c_bpm": 74.75093535997553,
+    "constant_mae_bpm": 11.134845383744688,
+    "constant_rmse_bpm": 14.606828808289649,
+    "constant_mape_percent": 15.248095239874182,
+    "naive_constant_mean_pr_mae_bpm": 11.134845383744688,
+    "single_stage_bandpass_mae_bpm": 8.604086611951509,
+    "fs_from_numeric_rows_sensitivity_mae_bpm": 8.383194274668583,
+    "gt_coverage_min_fraction": 0.8115942028985508,
+    "gt_coverage_mean_fraction": 0.9863481719817968,
+    "num_recordings_gt_coverage_lt_100pct": 9,
+    "num_recordings_gt_coverage_lt_99pct": 9,
+    "mae_bpm_gt_coverage_ge_99pct": 7.743709204852532,
+    "n_recordings_gt_coverage_ge_99pct": 54,
+    "gt_origin_sensitivity": {
+      "shift_-2s_full_mae_bpm": 8.39768025619587,
+      "shift_+2s_full_mae_bpm": 8.38910432547976
+    },
+    "mae_cluster_bootstrap_95ci": [
+      5.8211062746106625,
+      11.237163198262143
+    ],
+    "rmse_cluster_bootstrap_95ci": [
+      10.748678687153003,
+      18.27621435823649
+    ]
+  },
+  "windows": {
+    "num_observations": 228,
+    "mae_bpm": 8.156928917233119,
+    "rmse_bpm": 13.908738726108618,
+    "mape_percent": 11.16606934021607,
+    "pearson_r": 0.5052276711340519,
+    "window_seconds": 20.0,
+    "constant_baseline_c_bpm": 74.75093535997553,
+    "constant_mae_bpm": 10.759858553693853,
+    "constant_rmse_bpm": 14.266164691562933,
+    "constant_mape_percent": 14.653817361632965,
+    "naive_constant_mean_pr_mae_bpm": 10.759858553693853,
+    "discarded_tail_seconds_mean": 11.266136882428993,
+    "discarded_tail_seconds_max": 18.98420296792724,
+    "mean_abs_window_vs_full_ref_diff_bpm": 1.9184063390074506,
+    "num_windows_skipped_low_gt_coverage": 2,
+    "note": "Non-overlapping 20 s windows are nested within 63 recordings (and 43 experiment IDs); not independent subjects."
+  },
+  "by_camera": {
+    "Len": {
+      "num_observations": 19,
+      "mae_bpm": 8.179617168410092,
+      "rmse_bpm": 14.979205524899259,
+      "mape_percent": 10.030439136630886,
+      "pearson_r": 0.5330006205449548,
+      "num_face_area_counts": {
+        "10": 5,
+        "14": 14
+      },
+      "fs_mean_hz": 26.66001454597059,
+      "fs_min_hz": 15.077519379844961,
+      "fs_max_hz": 30.797101449275363,
+      "mean_pred_hr_bpm": 75.24957847382058,
+      "mean_ref_hr_bpm": 78.16485763455506,
+      "constant_mae_bpm": 13.011589848012168,
+      "constant_rmse_bpm": 17.48702488316106,
+      "constant_mape_percent": 17.011652891848925,
+      "mae_cluster_bootstrap_95ci": [
+        3.1820533840450733,
+        13.988434656396
+      ],
+      "by_num_face_areas": {
+        "10": {
+          "num_observations": 5,
+          "mae_bpm": 0.5501332364341096,
+          "rmse_bpm": 0.720039880221937,
+          "mape_percent": 0.7287882645903377,
+          "pearson_r": 0.9963943870547326,
+          "mean_fs_hz": 15.07906976744186,
+          "fs_min_hz": 15.077519379844961,
+          "fs_max_hz": 15.085271317829458,
+          "constant_mae_bpm": 5.628508551456543,
+          "constant_rmse_bpm": 9.110287723850112
+        },
+        "14": {
+          "num_observations": 14,
+          "mae_bpm": 10.904432858401512,
+          "rmse_bpm": 17.444940072453118,
+          "mape_percent": 13.352457305216795,
+          "pearson_r": 0.5007446604136278,
+          "mean_fs_hz": 30.796066252587995,
+          "fs_min_hz": 30.782608695652176,
+          "fs_max_hz": 30.797101449275363,
+          "constant_mae_bpm": 15.648404596782031,
+          "constant_rmse_bpm": 19.63076673046841
+        }
+      }
+    },
+    "Log": {
+      "num_observations": 25,
+      "mae_bpm": 2.382970895896695,
+      "rmse_bpm": 4.516486863070707,
+      "mape_percent": 3.0975716183194546,
+      "pearson_r": 0.9427061695889153,
+      "num_face_area_counts": {
+        "10": 23,
+        "14": 2
+      },
+      "fs_mean_hz": 15.135391969470843,
+      "fs_min_hz": 15.0,
+      "fs_max_hz": 16.235772357723576,
+      "mean_pred_hr_bpm": 72.64283852543045,
+      "mean_ref_hr_bpm": 73.85178404043674,
+      "constant_mae_bpm": 9.8502634496527,
+      "constant_rmse_bpm": 12.685452668262556,
+      "constant_mape_percent": 13.608916477926439,
+      "mae_cluster_bootstrap_95ci": [
+        1.1960140555046797,
+        4.1014638506729515
+      ],
+      "by_num_face_areas": {
+        "10": {
+          "num_observations": 23,
+          "mae_bpm": 1.6357929594100624,
+          "rmse_bpm": 2.400209396099215,
+          "mape_percent": 2.1964653022561174,
+          "pearson_r": 0.9854553509305534,
+          "mean_fs_hz": 15.136142526522198,
+          "fs_min_hz": 15.0,
+          "fs_max_hz": 16.235772357723576,
+          "constant_mae_bpm": 9.284885256052386,
+          "constant_rmse_bpm": 12.270459838229321
+        },
+        "14": {
+          "num_observations": 2,
+          "mae_bpm": 10.975517165492967,
+          "rmse_bpm": 13.737962390205997,
+          "mape_percent": 13.460294253047845,
+          "pearson_r": null,
+          "mean_fs_hz": 15.126760563380282,
+          "fs_min_hz": 15.112676056338028,
+          "fs_max_hz": 15.140845070422536,
+          "constant_mae_bpm": 16.35211267605634,
+          "constant_rmse_bpm": 16.73382036791761
+        }
+      }
+    },
+    "Mic": {
+      "num_observations": 19,
+      "mae_bpm": 16.482769671758046,
+      "rmse_bpm": 21.31498669419529,
+      "mape_percent": 24.41531107002324,
+      "pearson_r": 0.13678598734828892,
+      "num_face_area_counts": {
+        "10": 13,
+        "14": 6
+      },
+      "fs_mean_hz": 27.613282640244105,
+      "fs_min_hz": 25.75968992248062,
+      "fs_max_hz": 30.27536231884058,
+      "mean_pred_hr_bpm": 79.42658520930856,
+      "mean_ref_hr_bpm": 72.52010692689443,
+      "constant_mae_bpm": 10.948340306440347,
+      "constant_rmse_bpm": 13.781189950522073,
+      "constant_mape_percent": 15.641351748357007,
+      "mae_cluster_bootstrap_95ci": [
+        10.7388508943351,
+        22.929463947689
+      ],
+      "by_num_face_areas": {
+        "10": {
+          "num_observations": 13,
+          "mae_bpm": 17.544496090077807,
+          "rmse_bpm": 20.744304361958513,
+          "mape_percent": 24.205525098733997,
+          "pearson_r": 0.13197169819073143,
+          "mean_fs_hz": 26.38463048089189,
+          "fs_min_hz": 25.75968992248062,
+          "fs_max_hz": 26.443037974683545,
+          "constant_mae_bpm": 10.054230838424385,
+          "constant_rmse_bpm": 13.081397017703422
+        },
+        "14": {
+          "num_observations": 6,
+          "mae_bpm": 14.182362432065217,
+          "rmse_bpm": 22.50186796949793,
+          "mape_percent": 24.869847341149942,
+          "pearson_r": 0.2373191584555364,
+          "mean_fs_hz": 30.275362318840575,
+          "fs_min_hz": 30.27536231884058,
+          "fs_max_hz": 30.27536231884058,
+          "constant_mae_bpm": 12.885577487141603,
+          "constant_rmse_bpm": 15.187189829166888
+        }
+      }
+    }
+  },
+  "pairing": {
+    "singleton_experiment_ids": 23,
+    "shared_experiment_combinations": {
+      "Len+Log": 5,
+      "Log+Mic": 15
+    },
+    "note": "Each experiment ID maps to one ground-truth CSV; multi-camera rows with same ID share that reference trace."
+  },
+  "data_quality": {
+    "total_dropped_gt_rows": 0,
+    "nonstandard_gt_clock_gaps": [
+      {
+        "experiment_id": 14,
+        "non_4s_interval_steps_s": [
+          16.0
+        ]
+      },
+      {
+        "experiment_id": 14,
+        "non_4s_interval_steps_s": [
+          16.0
+        ]
+      }
+    ],
+    "unmatched_color_files": [
+      {
+        "camera": "Len",
+        "experiment_id": 77,
+        "reason": "no ground-truth CSV"
+      }
+    ],
+    "gt_ids_without_color": [
+      34
+    ],
+    "windows_skipped_low_gt_coverage": [
+      {
+        "observation_key": "Log_14",
+        "window_start_s": 39.989228007181325,
+        "window_end_s": 59.983842010771994,
+        "gt_coverage_s": 7.994614003590669
+      },
+      {
+        "observation_key": "Mic_14",
+        "window_start_s": 40.01053135471518,
+        "window_end_s": 60.01579703207276,
+        "gt_coverage_s": 8.005265677357585
+      }
+    ],
+    "num_windows_skipped_low_gt_coverage": 2
+  }
+}

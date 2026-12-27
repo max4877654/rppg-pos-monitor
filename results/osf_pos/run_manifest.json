@@ -1,0 +1,742 @@
+{
+  "command": "scripts/run_osf_pos.py",
+  "python": "3.8.20 (default, Oct  3 2024, 15:19:54) [MSC v.1929 64 bit (AMD64)]",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "numpy": "1.24.4",
+  "scipy": "1.10.1",
+  "matplotlib": "3.7.5",
+  "upstream_commit": "b7500b848f84ad7f86e277b4612563b69f4f88f9",
+  "script_sha256": "fb0b3b0a2f1e1ae46abea09ab0d8cfcaab65505e97d7cebe91baccb2851e8c4f",
+  "dataset_source": "https://osf.io/fdrbh/",
+  "dataset_wiki_url": "https://api.osf.io/v2/wikis/79ntc/content/",
+  "ground_truth_device": "ChoiceMMed MD300C318 pulse oximeter, PR average over preceding 4 s",
+  "color_file_count_total": 64,
+  "matched_observations": 63,
+  "unique_experiment_ids": 43,
+  "gt_file_count_total": 44,
+  "config": {
+    "face_column_rule": "first 3*num_face_areas columns (metadata line 1 first field); background columns excluded",
+    "pos_window_s": 1.6,
+    "pos_stride_samples": 1,
+    "pos_normalisation": "per-window channel mean division",
+    "pos_accumulation": "overlap-add summation (as rPPG-Toolbox POS_WANG.py)",
+    "pos_detrend_lambda": 100,
+    "pos_bandpass_hz": [
+      0.75,
+      3.0
+    ],
+    "pos_filter_order": 1,
+    "hr_bandpass_hz": [
+      0.6,
+      3.3
+    ],
+    "hr_filter_order": 1,
+    "hr_search_band_hz": [
+      0.6,
+      3.3
+    ],
+    "fft_nfft_rule": "next power of two >= N",
+    "fft_periodogram_window": "rectangular (scipy.signal.periodogram default)",
+    "gt_interval_rule": "interval k = [end_k - 4, end_k], end_k = 4 + (t_k - t_0) from parsed Date&Time; overlap-weighted mean over [a,b]",
+    "window_rule": "non-overlapping 20 s blocks from t=0; require GT overlap coverage >= 10.0 s",
+    "constant_baseline_rule": "single global constant c = mean of 63 full-recording reference means = 74.750935 bpm"
+  },
+  "data_files": [
+    {
+      "file": "color_signals/Len/29.csv",
+      "size_bytes": 910228,
+      "sha256": "c0d55f71e95a579cd82364beac1cefa3639872e872be3672ae77b245cb043d1b",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/29.csv",
+      "size_bytes": 1214,
+      "sha256": "7723dfd65b83c242aa467aade8ed2488f62fa2ab985d5584e8a2d8e02d9fe8d3",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/31.csv",
+      "size_bytes": 910159,
+      "sha256": "460dc143a1f72e3b6c286ad018dd40dcc456f4db5993e29515f724221be21e5a",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/31.csv",
+      "size_bytes": 1156,
+      "sha256": "84d500ed8769778149ada717a15758ca437aa04759a11705e69a61ce0fb87b2a",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/32.csv",
+      "size_bytes": 910220,
+      "sha256": "f70354f79310df441e74d676f40a51d0ee67f82036a274a1b4ab81e124efe849",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/32.csv",
+      "size_bytes": 1152,
+      "sha256": "d3a5f2af1b9adcea10cc197a12a5a6499d969ffe932c1391c7ace7fd5cdea628",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/33.csv",
+      "size_bytes": 910042,
+      "sha256": "76077e2c984aef93c055660f633f438d93c9c5b26b51d2ecd5713f12e6bb3bc2",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/33.csv",
+      "size_bytes": 1183,
+      "sha256": "a480d7f1b714ffa7d13bb0c86eb68a2c5c5293a78db8ff205de63076c5d4b2c3",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/35.csv",
+      "size_bytes": 910299,
+      "sha256": "ca4c0bf9b4ab13d40e4e8bb074a52169aabef1b73bcaf4701419770e9beebc97",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/35.csv",
+      "size_bytes": 1183,
+      "sha256": "22d1674252bab9918d8367384041331e6613d20f3254054d8702a04aac4fb8f7",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/60.csv",
+      "size_bytes": 1110350,
+      "sha256": "c6e6a4905ec400dd28c964247e31c8a8c230cb92e349b3500bcdf2f10ecd89fc",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/60.csv",
+      "size_bytes": 687,
+      "sha256": "301b80addf538887a04d0b65d5a420a34c5868d695641daf2bb6671ed6a5bba2",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/61.csv",
+      "size_bytes": 1110236,
+      "sha256": "71755301299ee2a2ba9d8c6289e8e6906bc2aeba4f6b7daf56622317fc413b72",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/61.csv",
+      "size_bytes": 656,
+      "sha256": "91d6b02739ee2b0c1d3d3a90496cce53cd2e06b9c5b931a5423436a7d4f3a798",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/62.csv",
+      "size_bytes": 1111455,
+      "sha256": "9b72254c67a816bd2344355e09e07d664bc6cf73bebb495fd3e6575a2bf6d150",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/62.csv",
+      "size_bytes": 687,
+      "sha256": "ed0b5f012f32d18c7e452bbcc5588016b96af85df858399b012e07e3d439f5ac",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/63.csv",
+      "size_bytes": 1110309,
+      "sha256": "dfd0c0d1fcbb2daa26fb23d7a323b17e0b7623f5801b9fbcd2a3f866a17bad78",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/63.csv",
+      "size_bytes": 594,
+      "sha256": "3c275b84463ff7c526cecd6e465141386126a3a652f8ee9bd15e8f3ad7d5c0a2",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/64.csv",
+      "size_bytes": 1111807,
+      "sha256": "7097be8eacf2d0d8cda97d751a74b8c7dbad4e782dddf9e6393483eb3bd83725",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/64.csv",
+      "size_bytes": 674,
+      "sha256": "fb213d209a5ea3caa93fcc57a9d0cf70914a99c83bf04b858541006e35b2d3de",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/65.csv",
+      "size_bytes": 1110146,
+      "sha256": "2da05a8b9eedd016bdf2c07755515eff7bda0050b6c816b8b1434a6689171ef0",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/65.csv",
+      "size_bytes": 706,
+      "sha256": "744dda498e7a1d48af087c445f1a16c82e7fcd155aeee8c64ef7905f1de8bb08",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/66.csv",
+      "size_bytes": 1111643,
+      "sha256": "67a0dc1d8150a069b00f892c1dc0d1e9076c429db84566a43edd1bb8847b2ec8",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/66.csv",
+      "size_bytes": 625,
+      "sha256": "1dc4d39758924bed796de0a89eae8cffe43b7a2865d04950175518a4a3286e8d",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/67.csv",
+      "size_bytes": 1111165,
+      "sha256": "af33748130359e51c6a59b162ac16198f7dde8f89c420e41dda30b0aeb7ce78d",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/67.csv",
+      "size_bytes": 656,
+      "sha256": "fdf00e16ead50565cfc09f6428e252a0514fc6b8777062d369f78ee4e9a5136d",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/68.csv",
+      "size_bytes": 1111533,
+      "sha256": "9576ec1928a00bd3c4d9e401b243973eef948a031b1531f1ddaf8a2f1be2643f",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/68.csv",
+      "size_bytes": 687,
+      "sha256": "6edb24dd1188ba65f6d6b63db540773ae518a86b5da3814fd4930a7f5d17d20b",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/69.csv",
+      "size_bytes": 1111414,
+      "sha256": "0786994945a9cd2837a84bdf5165e106e7b309fc4e3975aa5601cb3bf660151c",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/69.csv",
+      "size_bytes": 659,
+      "sha256": "d5735035c078c6c0f29cb283fb50fdbd055b0844568328e10f1400fcb6cf28a2",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/70.csv",
+      "size_bytes": 1111633,
+      "sha256": "3f76c471b2c729dd2b692a98300f9f1c7caada526b8b9908c1dd6835e43d0d67",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/70.csv",
+      "size_bytes": 656,
+      "sha256": "ce240f0a5aa7ed1a9aa64afc85ea643de7ab5165fb5e143125b99595c5bc3ad5",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/72.csv",
+      "size_bytes": 1111352,
+      "sha256": "8c1cb4e3460989753e06e6ee54554845165ddd6a09262b8c63de84464fee48ee",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/72.csv",
+      "size_bytes": 532,
+      "sha256": "5da85259d5184a0a9314b90222229ac821cccf51591c4e1c84b46876051d7cd1",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/73.csv",
+      "size_bytes": 1109822,
+      "sha256": "f27d1179eb858c9d82c6885e3c760d49536e135f2e06131c3cff4d4fa4d06238",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/73.csv",
+      "size_bytes": 656,
+      "sha256": "73b95ac81b5d3ef45904d83965e92d6ac13d92f1b8f7fc748704ba004c6a9f54",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Len/74.csv",
+      "size_bytes": 1111058,
+      "sha256": "eb4f91763aa64da1cfa7e8b0df487777674c54444e5e51cdee7c779433188e6b",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/74.csv",
+      "size_bytes": 687,
+      "sha256": "8052a273c68f48765a2e1b97244d0b33041b1a9861be4470784edc9372733cee",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/12.csv",
+      "size_bytes": 517757,
+      "sha256": "41e1c6d9577fea0446ec10ab593a357fda3665f603fa74b3712176ec016c19fe",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/12.csv",
+      "size_bytes": 625,
+      "sha256": "95dd084a7b6b7aeec34eed8f8a1549392c404063f89bd7825e1369d84c5b2b3f",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/14.csv",
+      "size_bytes": 505397,
+      "sha256": "391649c3d81ca0db04d4f7e0520a873eea66d89f7e9b4e558670acc17edd57d3",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/14.csv",
+      "size_bytes": 656,
+      "sha256": "3c68c0ab2f0c61d2f1e4210ee14d0b31649cd6e722ff7cf4d904a70b543cd382",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/15.csv",
+      "size_bytes": 490281,
+      "sha256": "dbf086b4a58d8fddeb39fd8d28ae5484dc5f970191484f94e34054487e1f726f",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/15.csv",
+      "size_bytes": 780,
+      "sha256": "f28501747903c886aa42909010f836521d76e6484c28eb72a770e9b6cb229184",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/17.csv",
+      "size_bytes": 519630,
+      "sha256": "f8f3e3096e276c8d39e505902df0518570cef0117c7a0b70826cea60d3940acc",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/17.csv",
+      "size_bytes": 749,
+      "sha256": "4949a599a2e22d94b351bc7a781a9ac09a8253029335d76a3ab78174a6417b8c",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/18.csv",
+      "size_bytes": 506608,
+      "sha256": "7914a7adffdf57529c7f10ccf6d9edec3e4ed5835f700a652344ef36588fa2d8",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/18.csv",
+      "size_bytes": 918,
+      "sha256": "2b1fad6b37393c6065bbfb0b4eb468ba8f83c677d464eaa0d58626abf9e65223",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/19.csv",
+      "size_bytes": 555874,
+      "sha256": "424656c755d82d6e427bf87f31a8405bff446d55a920c14dd33fd0a1278d40f7",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/19.csv",
+      "size_bytes": 1362,
+      "sha256": "af6cf3447328e7deac0d22eae4b31293dfecaad14cbb046436cada9500c02b8c",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/20.csv",
+      "size_bytes": 509709,
+      "sha256": "5064a84f23046ad89cd3536455e4c28b770aa0846a4ec65ceb58e6aad62f0835",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/20.csv",
+      "size_bytes": 873,
+      "sha256": "93714301105e1b698c735a60bb15ad6cf254f201b00c1967d2e11f7f4da2b142",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/21.csv",
+      "size_bytes": 513708,
+      "sha256": "30a51200fd8d2cc6cd2a8027a3321b0a73b11ee864e0e58e0dd30567409b21ba",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/21.csv",
+      "size_bytes": 780,
+      "sha256": "2a9349e4e2542f4fa6220c21d92877c3e3c24d811db918bd235671a28702f553",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/22.csv",
+      "size_bytes": 463024,
+      "sha256": "8cf87a0cadb63044fb6c775ee679d916fedacd10b6e62cdc80044c4bd0b205d5",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/22.csv",
+      "size_bytes": 873,
+      "sha256": "e40e885013848df7f6ee28ef994e99fffbb2e11801e5ad19d978ea16ed44d434",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/23.csv",
+      "size_bytes": 462208,
+      "sha256": "866f9471ec40020f7e226e5952b63992769cb902e5ad37236b96410f138d9df4",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/23.csv",
+      "size_bytes": 687,
+      "sha256": "58b8dda9ac5a761b1a2a51565b4393e9a2784f36d5e3ca9b4acf35337316f196",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/24.csv",
+      "size_bytes": 460498,
+      "sha256": "f392e8f2fe3234bf2c953f2d2ac09a564980dcf4baa104af413981ec2a06cbbf",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/24.csv",
+      "size_bytes": 718,
+      "sha256": "2edbf87911a8e2885a5e58212898c28acd3dd8f3eb19f8ab3de8c2ca7ae83833",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/25.csv",
+      "size_bytes": 457198,
+      "sha256": "ded71b455defdc610ed690d65e53c16bc58f65b1cfd52a64ba9fd5a863acfd1c",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/25.csv",
+      "size_bytes": 749,
+      "sha256": "aae4add3c51d162917c25631a110b368f6cffc06db81e48f49543a85d3fab865",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/28.csv",
+      "size_bytes": 923298,
+      "sha256": "626b472ef5a8b661f8736ea0e6e7cd4988ad91407be8c8b8ea65dd5d3b911269",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/28.csv",
+      "size_bytes": 1152,
+      "sha256": "4209e16ccec234651b510d3c93aec96d485eca11c79ca02f9ce889dda2f585a9",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/29.csv",
+      "size_bytes": 957161,
+      "sha256": "e1d47b64d8b8c79d0d17d239695cd7722b7fd3ce487d456672362cfcd2cdef4a",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/31.csv",
+      "size_bytes": 902157,
+      "sha256": "a305145d1e27d4820dcbb5742ee096623e4374a4385dd70be8d02fab18541473",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/32.csv",
+      "size_bytes": 923583,
+      "sha256": "801e17b2b470949d0b1a1c05c4c431a4a3759145355489287da4ae2e7e0526d4",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/33.csv",
+      "size_bytes": 934624,
+      "sha256": "f6c24541cdd20b48fdf2749a3014bd1a1e28d05582e8f2c94c512e254b8f2438",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/35.csv",
+      "size_bytes": 921790,
+      "sha256": "28e131daa2934fcc75d5b43cb229f78e4b9a181a873bbf8775ee5fbf4c078a35",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/47.csv",
+      "size_bytes": 566704,
+      "sha256": "32b7195a8a5e89765179e3fc82a40309e3855581acc3fb714e43b4e85b2b9537",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/47.csv",
+      "size_bytes": 718,
+      "sha256": "d1fdac752e8ae5aafdc6070ec99ee6fdbac26f68fdbf1b2e2f1d4f4aae1bb90c",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/50.csv",
+      "size_bytes": 506104,
+      "sha256": "4802dd8da2e7a2674373955b5c793a9d9599ff43bc4e4135bb57ed28b902c2b2",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/50.csv",
+      "size_bytes": 842,
+      "sha256": "18eaec6de6c21ba4a022afab0a9a66f55bbcad694d3f955063d42d58eb16f349",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/52.csv",
+      "size_bytes": 551449,
+      "sha256": "cf4cc8d99bf204b17249b627fc6ade27d2ba50e1c25ae3b05b72b615a2b48e22",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/52.csv",
+      "size_bytes": 718,
+      "sha256": "803724dac615f85aaf4791ed51ae7c54eaed619d9f13474c1079b66909d0f28f",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/53.csv",
+      "size_bytes": 579795,
+      "sha256": "7a9fb895e732d07596c034ac5c2da90fc28fcaad440bfc37df5f69369d197ddc",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/53.csv",
+      "size_bytes": 749,
+      "sha256": "2757f38feb1b8d4a950069c3972776cbfe4b6283a60c38c2cb1739ff848e2aab",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/54.csv",
+      "size_bytes": 544148,
+      "sha256": "86f6c43f7b8c4ccd40f7ad27ea822befda20dc4fc4c8717ace29c68097f7a4b4",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/54.csv",
+      "size_bytes": 780,
+      "sha256": "53148b409b0563006436db3ba044a5e7f2e2d497edf90259487f83768aba0d95",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/75.csv",
+      "size_bytes": 563210,
+      "sha256": "79fe121364bf487da7b15c8eb2b6f2c7d0903e38331df0c37180a61f16c5fb77",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/75.csv",
+      "size_bytes": 687,
+      "sha256": "0b19bba5c198e5a118ceef5d10a5bdbd7cf0a375e3328eeb9d8ac057b1c3dcde",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Log/76.csv",
+      "size_bytes": 564070,
+      "sha256": "3a89a1b8369efd665521b46d8b40f19cffc72ef415b0e0633717538c19703b53",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/76.csv",
+      "size_bytes": 718,
+      "sha256": "11e819844c858d54038c1d9dd97a8a51bf504ed4e44f6bdc1fdaffb67f5fecaa",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/12.csv",
+      "size_bytes": 975447,
+      "sha256": "3b1593f4f88f15f685e5afe464516ffd86111b832b5aac5b87d5ef0637461485",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/14.csv",
+      "size_bytes": 976170,
+      "sha256": "a1aa682afd8d17ba7e3637e3eb93b32cc48eadd92739993d244e5fdd171d4c8e",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/15.csv",
+      "size_bytes": 976089,
+      "sha256": "3d3137cfdd94152d13bd1ddcc336e1c08aa98dcab901e838e680e69b58f24ad5",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/17.csv",
+      "size_bytes": 975409,
+      "sha256": "571bf216874ce6a70abc5d54d4c7613cc443d6a35ea37f8a36200046b684efb6",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/18.csv",
+      "size_bytes": 975728,
+      "sha256": "8f4589813781328f08562154892419bbe5a43ff7f21541f921231559ce44abce",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/19.csv",
+      "size_bytes": 975568,
+      "sha256": "83507a68d93207fd78f57d884599cf5629d0832b53d24ed8c1a163b1f4f504c3",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/20.csv",
+      "size_bytes": 975639,
+      "sha256": "a023ad8162d0d02ef1c416975f13c337407f721c1ec507d048b1daab4ee090e5",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/21.csv",
+      "size_bytes": 975629,
+      "sha256": "5d8576548742e0df5bee00a3ea6aa526d0652c664d97db69d5345600cf640bc5",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/22.csv",
+      "size_bytes": 980777,
+      "sha256": "3d02b28162cf43d6a3e7d0fb72029c7aa2165d493e8368738a071b0e0961455d",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/23.csv",
+      "size_bytes": 979204,
+      "sha256": "d61dba63185544823c161695328d84889c487aeb42aa1470ff3a79cabd427612",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/24.csv",
+      "size_bytes": 973454,
+      "sha256": "6920728f45655142411661a2e7eaa51c80c413065951eaca5a13c109816c14e2",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/25.csv",
+      "size_bytes": 972192,
+      "sha256": "54e62d25fc48947ab3d7b54cce8c3112e920e7a280a17681cdc236d1da0ee930",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/28.csv",
+      "size_bytes": 1552732,
+      "sha256": "80c5b0da45763cb9ce065835c6fae5f85f4bca445378f1f943dffe3e4a462e36",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/55.csv",
+      "size_bytes": 1091622,
+      "sha256": "21adec29938893cbdb35845823a4eb0cbbd062454788c4b287f78e50af13f9a6",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/55.csv",
+      "size_bytes": 656,
+      "sha256": "2c2a181f5b0c8bd9cc1672fe99bb6d6865620a965d0a0290aae5061c988b54f0",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/56.csv",
+      "size_bytes": 1092355,
+      "sha256": "da34b78e9c579db2b1e3b01a4e38b596dd793b435ce9e15e4e0b2f870f95cc8c",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/56.csv",
+      "size_bytes": 687,
+      "sha256": "13915d1090481c5396c7c96bbe5c8129bd6c5e9a0a5494ffe79bd37c01fca5c2",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/57.csv",
+      "size_bytes": 1093063,
+      "sha256": "3ee38978ec0504c839e18d60469f8bc158dae161ca0e8e65783e368f536b014f",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/57.csv",
+      "size_bytes": 656,
+      "sha256": "b1c9e6a5d82b90f947cd3aef6e918db6de82a5598567f1ba40994785d61c25fa",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/58.csv",
+      "size_bytes": 1092342,
+      "sha256": "261a4b72d2ee37d96164ffb3fa751c9b3716dea5ef8fdb8626cc3c65ae21145e",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "ground_truth/58.csv",
+      "size_bytes": 656,
+      "sha256": "7854b4801eb2db18a52853f7f9dbd1e745b3858c9a5bdd42fe1f29e50ce4131d",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/75.csv",
+      "size_bytes": 1091808,
+      "sha256": "fde89f348e4b244c6261eb6e91dfd8d247cf974095ec68926235186fa2f97f7f",
+      "matches_download_manifest": true
+    },
+    {
+      "file": "color_signals/Mic/76.csv",
+      "size_bytes": 1091883,
+      "sha256": "c5bad0eb935f5090a2c69b393b6c1f957d466fdba048ab22933fd9e6e0ffc200",
+      "matches_download_manifest": true
+    }
+  ],
+  "window_seconds": 20.0,
+  "summary": {
+    "full_video": {
+      "num_observations": 63,
+      "mae_bpm": 8.38348606921606,
+      "rmse_bpm": 14.587103568310168,
+      "mape_percent": 11.61759594260976,
+      "pearson_r": 0.4868612626420615,
+      "mean_pos_fps": 15400.448872230158,
+      "total_pos_runtime_seconds": 7.436924300000011,
+      "unique_experiment_ids": 43,
+      "duration_min_s": 69.0,
+      "duration_median_s": 75.0,
+      "duration_mean_s": 84.3015873015873,
+      "duration_max_s": 136.0,
+      "constant_baseline_c_bpm": 74.75093535997553,
+      "constant_mae_bpm": 11.134845383744688,
+      "constant_rmse_bpm": 14.606828808289649,
+      "constant_mape_percent": 15.248095239874182,
+      "naive_constant_mean_pr_mae_bpm": 11.134845383744688,
+      "single_stage_bandpass_mae_bpm": 8.604086611951509,
+      "fs_from_numeric_rows_sensitivity_mae_bpm": 8.383194274668583,
+      "gt_coverage_min_fraction": 0.8115942028985508,
+      "gt_coverage_mean_fraction": 0.9863481719817968,
+      "num_recordings_gt_coverage_lt_100pct": 9,
+      "num_recordings_gt_coverage_lt_99pct": 9,
+      "mae_bpm_gt_coverage_ge_99pct": 7.743709204852532,
+      "n_recordings_gt_coverage_ge_99pct": 54,
+      "gt_origin_sensitivity": {
+        "shift_-2s_full_mae_bpm": 8.39768025619587,
+        "shift_+2s_full_mae_bpm": 8.38910432547976
+      },
+      "mae_cluster_bootstrap_95ci": [
+        5.8211062746106625,
+        11.237163198262143
+      ],
+      "rmse_cluster_bootstrap_95ci": [
+        10.748678687153003,
+        18.27621435823649
+      ]
+    },
+    "windows": {
+      "num_observations": 228,
+      "mae_bpm": 8.156928917233119,
+      "rmse_bpm": 13.908738726108618,
+      "mape_percent": 11.16606934021607,
+      "pearson_r": 0.5052276711340519,
+      "window_seconds": 20.0,
+      "constant_baseline_c_bpm": 74.75093535997553,
+      "constant_mae_bpm": 10.759858553693853,
+      "constant_rmse_bpm": 14.266164691562933,
+      "constant_mape_percent": 14.653817361632965,
+      "naive_constant_mean_pr_mae_bpm": 10.759858553693853,
+      "discarded_tail_seconds_mean": 11.266136882428993,
+      "discarded_tail_seconds_max": 18.98420296792724,
+      "mean_abs_window_vs_full_ref_diff_bpm": 1.9184063390074506,
+      "num_windows_skipped_low_gt_coverage": 2,
+      "note": "Non-overlapping 20 s windows are nested within 63 recordings (and 43 experiment IDs); not independent subjects."
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "dataset": "UBFC-rPPG Dataset 2, experiment/subject folder subject1",
+  "dataset_source_url": "https://drive.google.com/drive/folders/1q6U7jKRBUtr6N2rVs1vwZ2wuUT2VDoRy",
+  "signal_sampling_rate_hz": 14.632,
+  "clip_duration_seconds": 20.5,
+  "processing_mode": "POS and zero-phase filtfilt computed offline on full trace before playback; non-causal and uses static frame-0 ROI.",
+  "window_seconds": 10.0,
+  "full_clip_pos_hr_bpm": 106.31,
+  "full_clip_ref_mean_hr_bpm": 101.4,
+  "full_clip_abs_error_bpm": 4.92,
+  "sliding_10s_windows": {
+    "n_overlapping_windows": 10,
+    "mae_bpm": 3.391,
+    "rmse_bpm": 3.824,
+    "pearson_r": 0.767,
+    "constant_window_mean_mae_bpm": 1.671
+  },
+  "nonoverlap_10s_windows": {
+    "n_windows": 2,
+    "pos_mae_bpm": 2.074,
+    "constant_mean_mae_bpm": 3.07
+  },
+  "caveat": "Single 20.5 s subject clip from UBFC-rPPG (n=10 overlapping or n=2 non-overlapping windows); offline non-causal static ROI baseline, NOT representative of cross-subject accuracy. Constant mean over the clip predicts better than POS on these overlapping windows because the subject's heart rate barely changes."
+}

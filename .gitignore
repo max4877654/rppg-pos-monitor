@@ -1,0 +1,29 @@
+# Python / environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv*/
+venv/
+
+# Local data, third-party checkouts and caches (not redistributed)
+/external/
+/data/
+/cache/
+*.npz
+*.avi
+
+# Course / local session artefacts (kept locally, never published)
+/_local_archive/
+/submission/
+/reports/
+/.agents/
+/AGENTS.md
+/reviews/
+/demo_outputs/
+/results/light_webcam/
+/results/osf_pos/signals/
+/results/*.log
+/results/*record_status*
+/results/metrics.csv
+/results/validation_report.json
+/results/README.md

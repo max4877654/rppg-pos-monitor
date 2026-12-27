@@ -1,0 +1,56 @@
+{
+  "experiment": "Single-webcam home lighting exploration (45 s per condition, fixed cheekbone ROI, locked manual exposure)",
+  "common_resampling_fs_hz": 29.88,
+  "reference_provenance": "Finger-oximeter PR, when provided, is the mean of human-read stable screen values immediately before and after the 45 s segment (not time-synchronized 4 s export). Therefore we report single-value absolute difference |POS FFT HR - mean of pre/post PR readings| labelled as approximate screen-reading difference, NEVER strict aligned MAE. Signal quality metrics are always computed.",
+  "by_condition": {
+    "normal": {
+      "condition": "normal",
+      "description": "Normal indoor room light; participant wore no glasses; fixed manual exposure -5 (~30 fps) with auto white balance.",
+      "duration_s": 45.01,
+      "uniform_fs_hz": 29.88,
+      "full_clip_pos_hr_bpm": 65.65,
+      "spectral_peak_hr_bpm": 65.65,
+      "peak_concentration": 0.1123,
+      "peak_snr_db": 6.12,
+      "window_10s_hr_mean_bpm": 91.92,
+      "window_10s_hr_std_bpm": 18.83,
+      "num_10s_windows": 4,
+      "reference_note": "Manual finger-oximeter PR estimated by participant before/after recording: typical range 65-82 bpm (centre ~75 bpm). Not time-synchronised; no strict MAE claimed."
+    },
+    "dim": {
+      "condition": "dim",
+      "description": "Dim room light (room lamp off, laptop screen illumination only); participant wore no glasses; same locked exposure settings.",
+      "duration_s": 44.98,
+      "uniform_fs_hz": 29.88,
+      "full_clip_pos_hr_bpm": 71.78,
+      "spectral_peak_hr_bpm": 71.78,
+      "peak_concentration": 0.1861,
+      "peak_snr_db": 8.58,
+      "window_10s_hr_mean_bpm": 91.04,
+      "window_10s_hr_std_bpm": 17.39,
+      "num_10s_windows": 4,
+      "reference_note": "Finger-oximeter pre-recording screen PR = 68 bpm (manually read, not time-synchronised). No strict MAE claimed."
+    },
+    "colored": {
+      "condition": "colored",
+      "description": "Colored ambient light from a laptop screen showing a slow non-strobing colour gradient (10 s cycle) illuminating one cheek; participant wore glasses; fixed cheek ROI outside frames.",
+      "duration_s": 44.98,
+      "uniform_fs_hz": 29.88,
+      "full_clip_pos_hr_bpm": 47.27,
+      "spectral_peak_hr_bpm": 47.27,
+      "peak_concentration": 0.1512,
+      "peak_snr_db": 8.99,
+      "window_10s_hr_mean_bpm": 65.65,
+      "window_10s_hr_std_bpm": 22.03,
+      "num_10s_windows": 4,
+      "reference_note": "Finger-oximeter pre-recording screen PR = 67 bpm (manually read, not time-synchronised). No strict MAE claimed."
+    }
+  },
+  "limitations": [
+    "Single participant and one consumer webcam; short stationary segments. Cannot generalise to motion or other subjects.",
+    "Conditions differ in brightness and contrast as well as colour spectrum; no strict pulse-oximeter synchronised MAE is reported.",
+    "In Colored, full-clip HR fell to 47.27 bpm (vs Normal 65.65, Dim 71.78 bpm); Colored also differed in brightness and glasses wearing, and PR was manual, so colour interference and brightness confound cannot be separated cleanly.",
+    "Glasses condition differed (Normal/Dim without glasses, Colored with glasses) — a documented confound kept for transparency, not a controlled ablation."
+  ],
+  "method_note": "Offline non-causal POS with a fixed ROI; reported to document failure modes under uncontrolled ambient colour, not as a clinical accuracy claim."
+}

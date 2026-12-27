@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>rPPG Pulse Monitor — Contactless Heart Rate via POS</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28"><path d="M2 17h7l3-9 5 18 4-13 2 4h7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <h1>rPPG Pulse Monitor</h1>
+        <p class="subtitle">Contactless heart-rate estimation from facial video &middot; POS (Plane-Orthogonal-to-Skin)</p>
+      </div>
+    </div>
+    <div class="top-status">
+      <span id="streamPill" class="stream-pill idle">Camera idle</span>
+      <span id="fpsPill" class="fps-pill">-- fps</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card camera-card">
+      <div class="card-head">
+        <h2>Live Camera &amp; Skin Tracking</h2>
+        <label class="toggle">
+          <input type="checkbox" id="showRois" checked />
+          <span>Show face &amp; skin ROIs</span>
+        </label>
+      </div>
+
+      <div class="stage" id="stage">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="overlay" width="640" height="480"></canvas>
+        <div id="stagePlaceholder" class="stage-placeholder">
+          <div class="placeholder-icon">&#9678;</div>
+          <p><strong>Camera is off</strong></p>
+          <p class="muted">Click <em>Start Camera</em> and keep your face steady, facing a light source.<br />Sit ~50&ndash;70 cm from the webcam. Avoid strong backlight.</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="btnStart" class="btn primary" type="button">Start Camera</button>
+        <button id="btnStop" class="btn" type="button" disabled>Stop</button>
+        <button id="btnReset" class="btn subtle" type="button">Reset Signal</button>
+        <div class="ref-input">
+          <label for="refPr">Oximeter PR (optional):</label>
+          <input id="refPr" type="number" min="30" max="220" step="1" placeholder="--" />
+          <span class="unit">bpm</span>
+        </div>
+      </div>
+      <div id="errorBanner" class="error-banner" hidden></div>
+      <p class="hint">Green box = tracked face. Cyan patches = forehead &amp; cheekbone skin regions (hair, brows and glasses rims excluded, filtered by YCrCb skin colour).</p>
+    </section>
+
+    <section class="card vitals-card">
+      <div class="card-head">
+        <h2>Estimated Heart Rate</h2>
+        <span id="qualityBadge" class="badge warming">WARMING</span>
+      </div>
+
+      <div class="hr-display">
+        <div class="hr-number-row">
+          <span id="hrValue" class="hr-value">--</span>
+          <span class="hr-unit">bpm</span>
+        </div>
+        <p id="hrMessage" class="hr-message">Start the camera and hold still for ~10 s to build a clean signal buffer.</p>
+        <div id="refCompare" class="ref-compare" hidden></div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric"><span class="m-label">Signal window</span><span id="mBuffer" class="m-value">0.0 s</span></div>
+        <div class="metric"><span class="m-label">Processing rate</span><span id="mFs" class="m-value">-- Hz</span></div>
+        <div class="metric"><span class="m-label">Skin coverage</span><span id="mSkin" class="m-value">-- %</span></div>
+        <div class="metric"><span class="m-label">Peak concentration</span><span id="mConc" class="m-value">--</span></div>
+        <div class="metric"><span class="m-label">Spectral SNR</span><span id="mSnr" class="m-value">-- dB</span></div>
+        <div class="metric"><span class="m-label">Motion index</span><span id="mMotion" class="m-value">--</span></div>
+      </div>
+
+      <div class="gate-box">
+        <h3>Why readings are sometimes withheld</h3>
+        <p>Remote PPG signals are tiny (&lt;1% intensity change). Motion, dim light or non-periodic noise easily produce plausible-looking but wrong numbers. This monitor refuses to guess when signal quality is poor (peak concentration &lt; 0.33, spectral SNR &lt; 11 dB, high motion or occluded skin) and shows <strong>--</strong> instead.</p>
+      </div>
+    </section>
+
+    <section class="card plot-card">
+      <div class="card-head">
+        <h2>Filtered BVP Waveform</h2>
+        <span class="muted small">POS trace &middot; last ~6 s</span>
+      </div>
+      <canvas id="waveCanvas" class="plot" width="720" height="200"></canvas>
+    </section>
+
+    <section class="card plot-card">
+      <div class="card-head">
+        <h2>Heart-Rate Spectrum</h2>
+        <span class="muted small">0.8&ndash;3.0 Hz search band (48&ndash;180 bpm)</span>
+      </div>
+      <canvas id="specCanvas" class="plot" width="720" height="200"></canvas>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p><strong>Privacy:</strong> Frames are sent only to the local server on <code>127.0.0.1</code>, processed in memory, and never saved or uploaded. Press <strong>Stop</strong> to turn off the camera.</p>
+    <p><strong>Method:</strong> POS by Wang et al., <em>IEEE TBME</em> 2017 (&ldquo;Algorithmic Principles of Remote PPG&rdquo;), following rPPG-Toolbox conventions. Real-time implementation uses causal buffers only (no offline non-causal smoothing). <strong>Not a medical device</strong> &mdash; for research and educational demonstration only.</p>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
