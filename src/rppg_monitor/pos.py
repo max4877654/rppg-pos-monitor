@@ -80,6 +80,20 @@ def filter_hr_band(bvp, fs, band_hz=(0.6, 3.3)):
     return signal.filtfilt(b, a, y)
 
 
+def _parabolic_peak_bpm(f_bpm, p_sel, k):
+    """Sub-bin peak frequency via parabolic fit on log-power around index k."""
+    if k <= 0 or k >= len(p_sel) - 1:
+        return float(f_bpm[k])
+    y0, y1, y2 = np.log(max(float(p_sel[k - 1]), 1e-12)), np.log(max(float(p_sel[k]), 1e-12)), np.log(max(float(p_sel[k + 1]), 1e-12))
+    denom = y0 - 2.0 * y1 + y2
+    if abs(denom) < 1e-12:
+        return float(f_bpm[k])
+    delta = 0.5 * (y0 - y2) / denom
+    delta = float(np.clip(delta, -0.5, 0.5))
+    df = float(f_bpm[1] - f_bpm[0]) if len(f_bpm) > 1 else 3.5
+    return float(f_bpm[k]) + delta * df
+
+
 def narrow_track_hr_snr(bvp, fs, center_bpm, half_bpm=18.0, wide_band_hz=(0.8, 3.0)):
     """Track heart rate near center_bpm and compute narrow-peak SNR vs WIDE-band noise median.
 
@@ -101,7 +115,7 @@ def narrow_track_hr_snr(bvp, fs, center_bpm, half_bpm=18.0, wide_band_hz=(0.8, 3
         return None, 0.0
     p_narrow = p_wide[nmask]
     k = int(np.argmax(p_narrow))
-    peak_bpm = float(f_wide[nmask][k])
+    peak_bpm = _parabolic_peak_bpm(f_wide[nmask], p_narrow, k)
     snr_db = float(10.0 * np.log10((p_narrow[k] + 1e-12) / med_wide))
     return round(peak_bpm, 2), round(snr_db, 2)
 
@@ -131,7 +145,7 @@ def estimate_fft_hr(bvp, fs, hr_search_hz=(0.8, 3.0), half_width_bpm=None):
     f_sel = freq[mask] * 60.0
     p_sel = power[mask]
     k = int(np.argmax(p_sel))
-    peak_bpm = float(f_sel[k])
+    peak_bpm = _parabolic_peak_bpm(f_sel, p_sel, k)
     bin_spacing = float(f_sel[1] - f_sel[0]) if len(f_sel) > 1 else 3.5
     hw_bpm = half_width_bpm if half_width_bpm is not None else max(6.0, 2.2 * bin_spacing)
     half_hz = hw_bpm / 60.0

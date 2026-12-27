@@ -64,7 +64,8 @@ Following Wang et al. (2017) and the `POS_WANG.py` / `post_process.py` conventio
    - Shared preconditions: `mean_green >= 28` (not too dark), `motion <= 5.5` (not moving hard), `skin_ratio >= 0.15`.
 2. **Tracking (`mode="track"`)**:
    - Searches only a narrow **±18 bpm** band around current `locked_hr` on both POS and Green traces (picks higher SNR) and computes **narrow peak power vs. WIDE-band (48–180 bpm) median noise power** (`narrow_track_hr_snr`). (Using a narrow-band median denominator caused peak-lobe leakage to inflate the noise floor and underestimated track SNR.) Requires track `SNR >= 11.5 dB` (or `14 dB` for GOOD badge) and physiologic step limit `|candidate_hr - locked_hr| <= 12 bpm`.
-   - Smooths with EMA: `locked_hr <- 0.7 * locked_hr + 0.3 * candidate`.
+   - Sub-bin frequency refinement: peak bin is refined by parabolic interpolation on log-power (`_parabolic_peak_bpm`) to remove FFT bin quantisation (~3.5 bpm steps at 12 s windows).
+   - Smooths with SNR-adaptive EMA (`alpha = 0.35` when track `SNR >= 14 dB`, else `0.15`); rejects only large per-frame outlier jumps (`> 15 bpm`) so medium-SNR frames still pull an initially low/high lock toward the true HR instead of holding a biased value.
 3. **Holding (`mode="holding"`) via leaky-debt budget**:
    - Each failed narrow-track frame (or motion/darkness precondition fail) adds `dt` to `lock_debt_s`; each passing track frame subtracts `2 * dt` (floored at 0).
    - While `lock_debt_s < 3.5 s`, keeps displaying `round(locked_hr, 1)` with badge **HOLDING** and a message stating seconds until lock drop. Sustained pure noise has narrow `SNR >= 11.5` pass rate well below 1/3, so debt grows monotonically and forces lock drop; clean real signal (track SNR ~17–20 dB on UBFC) passes nearly every frame and keeps debt near zero.
@@ -87,7 +88,7 @@ Measured via Chrome DevTools Protocol on Microsoft Edge in an occluded Windows R
 
 ## 5. Verification evidence summary
 
-- Unit tests (`python -m unittest discover -s tests -v`): 7 tests covering clean sinusoid POS accuracy, 68 bpm clean pulse tracking, white-noise rejection, 5 s gap buffer reset, missing-face flag honesty, lock bridging of a 1.2 s dip plus drop-lock on 15 s sustained pure noise, and ROI geometry inside face box.
+- Unit tests (`python -m unittest discover -s tests -v`): 8 tests covering clean sinusoid POS accuracy, off-grid sub-bin parabolic interpolation, 68 bpm clean pulse tracking, white-noise rejection, 5 s gap buffer reset, missing-face flag honesty, lock bridging of a 1.2 s dip plus drop-lock on 30 s sustained pure noise, and ROI geometry inside face box.
 - HTTP self-test (`python app/server.py --self-test`): `/api/health`, static index, JPEG decode + gating on blank frame, `/api/reset` all pass.
 - Direct HTTP pipeline test on UBFC uncompressed frames encoded to JPEG in memory: 6/6 sampled post-warmup windows produced readings with mean absolute difference **1.28 bpm** against interpolated oximeter reference (10–12 s overlapping windows on one stationary 20 s clip — an end-to-end plumbing check, **not** a benchmark MAE).
 - Real Edge browser tests (CDP, zero console errors, Stop button verified to stop tracks):

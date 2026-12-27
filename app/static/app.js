@@ -20,6 +20,90 @@
   let lastFpsStamp = performance.now();
   let lastFpsCount = 0;
   let measuredFps = 0;
+  let bleDevice = null;
+  let bleChar = null;
+  let bleHr = null;
+  let bleLastMs = 0;
+
+  // Standard BLE Heart Rate Measurement (0x2A37): flags byte bit0 selects uint8 vs uint16 LE HR.
+  function parseBleHeartRate(dv) {
+    if (!dv || dv.byteLength < 2) return null;
+    const flags = dv.getUint8(0);
+    if (flags & 0x01) return dv.byteLength >= 3 ? dv.getUint16(1, true) : null;
+    return dv.getUint8(1);
+  }
+  window.__rppgParseBle = parseBleHeartRate;
+
+  function isBleFresh() {
+    return bleHr !== null && (Date.now() - bleLastMs) < 8000;
+  }
+
+  function renderBleStatus() {
+    const el = $("bleStatus");
+    if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected && isBleFresh()) {
+      const ago = ((Date.now() - bleLastMs) / 1000).toFixed(1);
+      el.textContent = `BLE strap: ${bleHr} bpm (${ago} s ago)`;
+      el.style.color = "#15803d";
+    } else if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+      el.textContent = "BLE connected, waiting for HR packets (wear strap?)";
+      el.style.color = "#b45309";
+    } else {
+      el.textContent = "Optional live Bluetooth reference";
+      el.style.color = "";
+    }
+    $("btnBle").textContent = (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) ? "Disconnect strap" : "Connect HR Strap (BLE)";
+  }
+
+  function onBleNotify(ev) {
+    const hr = parseBleHeartRate(ev.target.value);
+    if (hr && hr >= 20 && hr <= 250) {
+      bleHr = hr;
+      bleLastMs = Date.now();
+      renderBleStatus();
+      updateReference(lastState ? lastState.hr_bpm : null);
+    }
+  }
+
+  function onBleDisconnected() {
+    bleChar = null;
+    bleHr = null;
+    renderBleStatus();
+    updateReference(lastState ? lastState.hr_bpm : null);
+  }
+
+  async function connectBleStrap() {
+    const statusEl = $("bleStatus");
+    if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+      bleDevice.gatt.disconnect();
+      return;
+    }
+    if (!navigator.bluetooth) {
+      statusEl.textContent = "Web Bluetooth unavailable here — open http://127.0.0.1 in Microsoft Edge.";
+      return;
+    }
+    try {
+      bleDevice = await navigator.bluetooth.requestDevice({ filters: [{ services: ["heart_rate"] }] });
+      statusEl.textContent = "Pairing with strap...";
+      bleDevice.addEventListener("gattserverdisconnected", onBleDisconnected);
+      const server = await bleDevice.gatt.connect();
+      const svc = await server.getPrimaryService("heart_rate");
+      bleChar = await svc.getCharacteristic("heart_rate_measurement");
+      await bleChar.startNotifications();
+      bleChar.addEventListener("characteristicvaluechanged", onBleNotify);
+      statusEl.textContent = `Paired ${bleDevice.name || "strap"} — waiting for HR...`;
+      renderBleStatus();
+    } catch (err) {
+      bleDevice = null;
+      bleHr = null;
+      renderBleStatus();
+      // Graceful user-facing hint (never log to console.error)
+      if (err && err.name === "NotFoundError") {
+        statusEl.textContent = "Strap not selected/found: wear strap to wake it, and disconnect it from iGPSPORT App/head unit first.";
+      } else {
+        statusEl.textContent = "BLE connect cancelled/failed: " + (err && err.message ? err.message : String(err));
+      }
+    }
+  }
 
   // Read-only diagnostics surface for automated smoke tests.
   window.__rppgDebug = { framesSent: 0, lastState: null, errors: 0, running: false };
@@ -221,8 +305,19 @@
   }
 
   function updateReference(hr) {
-    const raw = $("refPr").value.trim();
     const box = $("refCompare");
+    if (isBleFresh()) {
+      box.hidden = false;
+      const ago = ((Date.now() - bleLastMs) / 1000).toFixed(1);
+      if (hr === null || hr === undefined) {
+        box.textContent = "BLE strap reference: " + bleHr + " bpm (rPPG currently withheld)";
+      } else {
+        const diff = hr - bleHr;
+        box.textContent = "BLE strap: " + bleHr + " bpm · rPPG diff: " + (diff >= 0 ? "+" : "") + diff.toFixed(0) + " bpm (ref updated " + ago + " s ago)";
+      }
+      return;
+    }
+    const raw = $("refPr").value.trim();
     if (!raw || hr === null || hr === undefined) { box.hidden = true; return; }
     const ref = Number(raw);
     if (!isFinite(ref) || ref < 30 || ref > 220) { box.hidden = true; return; }
@@ -324,6 +419,7 @@
 
   $("btnStart").addEventListener("click", startCamera);
   $("btnStop").addEventListener("click", stopCamera);
+  $("btnBle").addEventListener("click", connectBleStrap);
   $("btnReset").addEventListener("click", resetSignal);
   $("showRois").addEventListener("change", () => { if (lastState) drawOverlay(lastState); });
   $("refPr").addEventListener("input", () => { if (lastState) updateReference(lastState.hr_bpm); });

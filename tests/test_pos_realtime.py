@@ -28,6 +28,17 @@ class TestPOSCore(unittest.TestCase):
         self.assertLess(abs(spec["hr_bpm"] - 72.0), 3.0)
         self.assertGreater(spec["peak_concentration"], 0.6)
 
+    def test_offgrid_sub_bin_interpolation(self):
+        # 12 s at 15 Hz with nfft=256 gives bin spacing 3.5156 bpm; bins near 75.6 bpm are
+        # 73.83 and 77.34 bpm, so without sub-bin interpolation error is ~1.8 bpm.
+        fs = 15.0
+        t = np.arange(int(12 * fs)) / fs
+        f = 75.6 / 60.0
+        rgb = 130.0 + np.outer(np.sin(2 * np.pi * f * t), [0.8, 1.6, 0.9])
+        spec = estimate_fft_hr(pos_from_rgb(rgb, fs), fs)
+        self.assertIsNotNone(spec["hr_bpm"])
+        self.assertLess(abs(spec["hr_bpm"] - 75.6), 0.8, f"Sub-bin interpolation failed: {spec['hr_bpm']}")
+
 
 class TestRealtimeGate(unittest.TestCase):
     def test_clean_pulse_estimated(self):

@@ -39,7 +39,9 @@ python app/server.py
    - **FAIR** (yellow) — locked but signal is moderate.
    - **HOLDING** (yellow) — brief signal dip bridged by holding the last locked estimate (leaky budget up to **~3.5 s** before dropping lock).
    - **LOW · WITHHELD** (red) — reading replaced by **`--`** when no lock is present and periodicity is weak, motion is high (`> 5.5`), ROI is very dark (`mean green < 28`) or skin coverage is poor.
-5. Optional **Oximeter PR** box: type a finger-oximeter reading to compare side-by-side. It is **never** fed into the algorithm and is labelled as manual/unsynchronised.
+5. Optional reference comparison (never fed into the algorithm):
+   - **Bluetooth HR strap (live, recommended):** click **Connect HR Strap (BLE)** and pick a standard Bluetooth Low Energy `heart_rate` strap. Requires Edge/Chrome on `http://127.0.0.1` (secure context) and Windows Bluetooth enabled. Shows live reference HR, signed difference and reference age; marks reference stale after 8 s without packets. Note that many straps allow only one Bluetooth host at a time — disconnect the strap from iGPSPORT App / head unit first.
+   - **Manual oximeter PR:** type a finger-oximeter reading into **Oximeter PR** (labelled as manual / unsynchronised).
 6. Click **Stop** to release the camera immediately.
 
 **Privacy:** frames are posted only to `127.0.0.1` (your own machine), processed in RAM, and **never written to disk or uploaded**.

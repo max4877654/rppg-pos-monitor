@@ -121,18 +121,19 @@ class RealTimePOSEstimator:
                 else:
                     cand_hr, cand_snr, src_use, trace_tr = hr_g, snr_g, "green", bvp_green
                 sp_plot = estimate_fft_hr(trace_tr, fs_grid, hr_search_hz=(0.8, 3.0))
-                # Weak-SNR frames are not allowed to pull the estimate far (anti-drift slew guard)
-                max_step = TRACK_MAX_STEP_BPM if cand_snr >= TRACK_GOOD_SNR else 6.0
+                # Reject large outlier jumps (>15 bpm per frame), but let medium-SNR frames nudge
+                # gently with smaller EMA gain so initial lock bias converges to true HR instead of sticking.
                 tr_ok = (
                     not common_bad
                     and cand_hr is not None
                     and cand_snr >= TRACK_MIN_SNR
-                    and abs(cand_hr - self.locked_hr) <= max_step
+                    and abs(cand_hr - self.locked_hr) <= 15.0
                 )
                 src_label = "POS" if src_use == "pos" else "Green channel"
                 if tr_ok:
                     self.locked_source = src_use
-                    self.locked_hr = 0.7 * self.locked_hr + 0.3 * cand_hr
+                    alpha = 0.35 if cand_snr >= TRACK_GOOD_SNR else 0.15
+                    self.locked_hr = (1.0 - alpha) * self.locked_hr + alpha * cand_hr
                     self.lock_debt_s = max(0.0, self.lock_debt_s - 2.0 * dt_step)
                     holding = self.lock_debt_s > 0.05
                     quality = "fair" if (holding or cand_snr < TRACK_GOOD_SNR) else "good"
