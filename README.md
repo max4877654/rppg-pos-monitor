@@ -7,6 +7,8 @@ A self-contained implementation of **remote photoplethysmography (rPPG)** heart-
 
 > **Disclaimer:** Research / educational software only. Not a medical device and must never be used for clinical diagnosis, dosage or triage.
 
+> **Project status (2026-12-27): Active work paused at a stable milestone.** Offline POS benchmarks are the quantitative reference (OSF-rPPG 63 recordings: MAE 8.38 bpm); the live webcam page is a **qualitative systems-integration demo** that can produce accurate stretches under specific conditions but shows large run-to-run variability (0%–100% lock coverage across sessions). See **[`docs/HANDOFF.md`](docs/HANDOFF.md)** for conclusions, frozen contracts, unparameterized confounders and a prioritized restart/handoff roadmap.
+
 ---
 
 ## 1. Quick start — live webcam monitor
@@ -215,6 +217,7 @@ results/
   lighting_summary.json     # Clean home-lighting summary (no thumbnails or personal paths)
   ubfc_face_demo_summary.json
 docs/METHODS.md             # Algorithm and evaluation details
+docs/HANDOFF.md             # Project pause conclusions, frozen contracts, unparameterized variables and restart roadmap
 docs/images/                # Privacy-masked dashboard screenshot and Archify SVG architecture diagram
 run_webcam_app.bat          # One-click Windows launcher
 ```
