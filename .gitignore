@@ -22,7 +22,7 @@ venv/
 /demo_outputs/
 /results/light_webcam/
 /results/osf_pos/signals/
-/results/*.log
+*.log
 /results/*record_status*
 /results/metrics.csv
 /results/validation_report.json
