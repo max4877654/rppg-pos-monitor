@@ -153,7 +153,7 @@ Why server-side capture instead of browser `getUserMedia`? On the test webcam (`
 
 ### Live validation results (measured, single participant, 2026-12-27 — not clinical accuracy)
 
-Three live/recorded checks were run with a concurrently worn Bluetooth chest strap as reference (reference is display/scoring-only and never enters POS or peak selection):
+Four live/recorded checks were run with a concurrently worn Bluetooth chest strap as reference (reference is display/scoring-only and never enters POS or peak selection):
 
 1. **End-to-end live browser GUI test (60 s, server-side OpenCV capture, POS on fixed skin pixels):**
    - Two-second snapshots over 60 s: reading displayed on **26/30 samples (87% coverage)**.
@@ -167,6 +167,15 @@ Three live/recorded checks were run with a concurrently worn Bluetooth chest str
    - **49/60 samples reported (81.7% coverage)**; longest single withheld span **~22 s** (t ≈ 48–68 s, where concentration dropped to 0.17–0.37 while strap HR fell 90 → 76 bpm, so the strict acquire gate correctly withheld rather than guessing).
    - In-coverage **MAE = 2.37 bpm**, mean bias **−0.11 bpm**, median error **−0.30 bpm**; **45/49 (92%) within ±5 bpm** and **48/49 (98%) within ±10 bpm**.
    - **Observed limitations:** one ~2 s transient spike at t ≈ 108 s reached **97.0 bpm vs strap 80 bpm (17.0 bpm max single-sample error)** during a momentary raw-spectrum jump before returning to ~82 bpm; first 60 s coverage was 80.0% (MAE 1.60 bpm) and last 60 s 83.3% (MAE 3.10 bpm), so accuracy is **not uniformly flat over time**. The dashboard UI value tracked the server state on every reported sample (rounded to integer bpm).
+4. **Night-time indoor lighting scenarios (2 × 60 s, ~23:08–23:12 local time, desk lamp vs. ceiling light, glasses on, camera locked at exposure −6 / gain 12, zero buffer discontinuities, BLE reference fresh on 30/30 samples in both):**
+
+   | Night scenario | Coverage | In-coverage MAE / bias | Within ±5 / ±10 bpm | Max abs error | Longest withheld span | Face mean G | BLE range |
+   |---|---|---|---|---|---|---|---|
+   | Desk lamp **+ ceiling light** both on | **30/30 (100%)** | **2.11 bpm / +0.21 bpm** | 93.3% / 100% | 6.6 bpm | 0 s | 127.1–135.9 | 74–88 bpm |
+   | Desk lamp **only** (ceiling light off) | **4/30 (13.3%)** | 1.07 bpm / −0.07 bpm (only 4 samples!) | 100% / 100% (of 4) | 2.0 bpm | ~52 s | 167.0–176.6 | 76–108 bpm |
+
+   - **Key observations (honest confounds included):** diffuse frontal/side fill from the desk lamp + ceiling fill gave the best live result of the session (100% coverage, MAE 2.11 bpm, tracking BLE down to 74 and back up). Turning off the ceiling light did **not** dim the face in average green — the close desk lamp beam made facial highlights brighter (mean G ~171 vs ~130) with harsher local specular/shadow contrast, and during the first ~8 s the participant had just walked back from the wall switch (strap HR fell 108 → 83 bpm). Raw FFT peaks wandered 74–119 bpm and were withheld by the strict acquire gate for ~52 s; once acquired in the final 8 s (t = 52–58 s), readings were very close to strap (75.2–79.0 vs 76–77 bpm).
+   - This is a **real-world scenario comparison, not a single-variable lab ablation**: lamp angle/distance and settling motion differed alongside the ceiling-light switch. It also illustrates ADR-0004 in practice — N2's 1.07 bpm MAE on 13% coverage is **not** better performance than N1's 2.11 bpm MAE on 100% coverage. Illumination **geometry** (diffuse vs. directional/shadow edges inside the fixed skin window) mattered more than average brightness in these tests.
 
 These numbers come from **one participant and one webcam session**; the chest strap itself smooths/lags rapid heart-rate changes. They demonstrate a working engineering prototype with honest withholding behaviour — **not** medical-device accuracy.
 
