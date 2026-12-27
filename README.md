@@ -32,21 +32,25 @@ python app/server.py
 
 1. Open `http://127.0.0.1:8765/` — preview and vitals start automatically (or click **Start Preview**). The page needs **no browser camera permission**: the Python server itself opens the webcam with OpenCV (DirectShow MJPEG on Windows, native fallback elsewhere) and streams preview frames via `/stream.mjpg` while serving live vitals at `/api/state`.
    - Close other apps (Zoom / Teams / another camera tool) before starting so the server can open the webcam. If camera index `0` is not your webcam, pass `--camera-index 1` (or `--camera-index 2`).
-   - Optional legacy mode: `--no-camera` runs the server without opening hardware and accepts browser-posted JPEG frames on `POST /api/frame`.
-2. Sit ~50–70 cm from the webcam, facing steady room light (a desk lamp in front works much better than a dim room). The green box is the smoothed face anchor and the three cyan boxes show reference skin regions; the POS signal is computed over a **fixed set of YCrCb skin pixels** inside the anchor (the pixel set is not re-selected every frame, avoiding mask-churn step artefacts).
+   - Optional legacy mode: `--no-camera` runs the server without opening hardware and accepts browser-posted JPEG frames on `POST /api/frame` (in server-camera mode `/api/frame` returns HTTP 409 so clock sources never mix).
+2. Sit ~50–70 cm from the webcam, facing steady room light (a desk lamp in front works much better than a dim room). Face distance also matters: leaning slightly closer enlarges the face window and averages over more skin pixels, which strengthens narrowband concentration on weak signals. The green box is the smoothed face anchor and the three cyan boxes show reference skin regions; the POS signal is computed over a **fixed set of YCrCb skin pixels** inside the anchor (the pixel set is not re-selected every frame, avoiding mask-churn step artefacts).
 3. Hold still for **~10 s** while the 12-second sliding buffer warms up.
 4. Watch the quality badge (strict **acquire** → lenient **track** lock on POS):
    - **Acquisition** requires narrowband peak concentration `≥ 0.44` (power within ±4.5 bpm of peak over 50–145 bpm power), local sideband SNR `≥ 6.0 dB`, and consistent peaks for **1.5 s**.
    - **GOOD** (green) — locked and tracking cleanly.
    - **FAIR** (yellow) — locked with moderate SNR, following a sustained wide-spectrum peak shift, or holding during a brief dip.
    - **HOLDING** (yellow) — brief signal dip bridged by a leaky budget up to **4 s** before dropping lock.
-   - **LOW · WITHHELD** (red) — reading replaced by **`--`** when no lock is present and concentration/SNR are insufficient, motion is high, or skin mask coverage collapses (`< 0.15`).
+   - **LOW · WITHHELD** (red) — reading replaced by **`--`** when no lock is present and concentration/SNR are insufficient, motion index is high (`motion_avg > 4.5`), or skin mask coverage collapses (`< 0.15`).
 5. Optional reference comparison (never fed into the algorithm):
-   - **Bluetooth HR strap (live, recommended):** click **Connect HR Strap (BLE)** and pick a standard Bluetooth Low Energy `heart_rate` strap. Requires Edge/Chrome on `http://127.0.0.1` (secure context) and Windows Bluetooth enabled. Shows live reference HR, signed difference and reference age; marks reference stale after 8 s without packets. Note that many straps allow only one Bluetooth host at a time — disconnect the strap from iGPSPORT App / head unit first.
+   - **Bluetooth HR strap (live, recommended):** click **Connect HR Strap (BLE)** and pick a standard Bluetooth Low Energy `heart_rate` strap. Requires Edge/Chrome on `http://127.0.0.1` (secure context) and Windows Bluetooth enabled. Shows live reference HR, signed difference and reference age; marks reference stale after 8 s without packets. Many straps allow only one Bluetooth host at a time (if pairing fails, pause iGPSPORT App / head unit briefly); the test strap here also worked while the phone app stayed connected.
    - **Manual oximeter PR:** type a finger-oximeter reading into **Oximeter PR** (labelled as manual / unsynchronised).
 6. Click **Stop Preview** to pause browser video display; **close the server console window (or Ctrl+C)** to stop the server and release the webcam hardware.
 
 **Privacy:** frames are captured by your local Python process, processed in RAM only, and **never written to disk or uploaded**. Only the MJPEG preview and numeric JSON travel over loopback (`127.0.0.1`) to the browser tab.
+
+![Live rPPG monitor dashboard](docs/images/live_dashboard_demo.png)
+
+*Live browser dashboard during a locked `GOOD` reading (84 bpm, POS mode `track`, concentration 0.58, local SNR 11.9 dB). The face interior is Gaussian-blurred solely for this repository screenshot; green anchor box and cyan reference skin boxes show real tracker geometry.*
 
 ### Run unit and server smoke tests
 
@@ -141,6 +145,10 @@ Key honest takeaways:
 
 ### Architecture and algorithm vs offline scripts
 
+![Live rPPG monitor system architecture](docs/images/live_architecture.svg)
+
+*System overview with source-line citations pinned to commit `d1a03fc` (generated with Archify, all validation and browser gates passed). Key boundaries: all camera frames stay in RAM inside one local Python process; BLE chest-strap reference stays on the browser side for display/scoring only and never feeds POS or peak selection. Architecture decisions and frozen gate contracts are documented in [`docs/adr/`](docs/adr/README.md) and [`GLOSSARY.md`](GLOSSARY.md).*
+
 | Component | Offline scripts / datasets | Live web monitor (`app/`, `src/rppg_monitor/`) |
 |---|---|---|
 | Capture | Dataset files / `.npy` or MP4 frames | **Python server-side OpenCV `VideoCapture`** (~15 fps on test USB webcam), never re-encoded by browser canvas |
@@ -207,6 +215,7 @@ results/
   lighting_summary.json     # Clean home-lighting summary (no thumbnails or personal paths)
   ubfc_face_demo_summary.json
 docs/METHODS.md             # Algorithm and evaluation details
+docs/images/                # Privacy-masked dashboard screenshot and Archify SVG architecture diagram
 run_webcam_app.bat          # One-click Windows launcher
 ```
 

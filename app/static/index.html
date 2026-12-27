@@ -104,14 +104,14 @@
     <section class="card plot-card">
       <div class="card-head">
         <h2>Heart-Rate Spectrum</h2>
-        <Peak search 53&ndash;140 bpm (spectrum 50&ndash;145 bpm)</span>
+        <span class="muted small">Peak search 53&ndash;140 bpm (spectrum 50&ndash;145 bpm)</span>
       </div>
       <canvas id="specCanvas" class="plot" width="720" height="200"></canvas>
     </section>
   </main>
 
   <footer class="footer">
-    <p><strong>Privacy:</strong> Frames are sent only to the local server on <code>127.0.0.1</code>, processed in memory, and never saved or uploaded. Press <strong>Stop</strong> to turn off the camera.</p>
+    <p><strong>Privacy:</strong> Camera frames are captured directly by your local Python server, processed in memory, and never saved to disk or uploaded. Preview and numeric JSON travel only over loopback (<code>127.0.0.1</code>); <strong>Stop Preview</strong> pauses preview, while <code>Ctrl+C</code> on the server terminal releases the camera.</p>
     <p><strong>Method:</strong> POS by Wang et al., <em>IEEE TBME</em> 2017 (&ldquo;Algorithmic Principles of Remote PPG&rdquo;), following rPPG-Toolbox conventions. Real-time implementation uses causal buffers only (no offline non-causal smoothing). <strong>Not a medical device</strong> &mdash; for research and educational demonstration only.</p>
   </footer>
 
