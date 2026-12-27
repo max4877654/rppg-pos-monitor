@@ -19,7 +19,7 @@
 ```bat
 conda create -n rppg-monitor python=3.10 -y
 conda activate rppg-monitor
-cd /d <你的仓库目录>   REM 例如 C:\max4877654\ERG4901-rPPG
+cd /d D:\path\to\ERG4901-rPPG   REM 改成你本地实际的仓库目录（注意盘符 /d 不要漏）
 python -m pip install -r requirements.txt
 ```
 
@@ -51,7 +51,7 @@ python -m pip install -r requirements.txt
 在普通 CMD 中：
 ```bat
 call %USERPROFILE%\anaconda3\condabin\conda.bat activate rppg-toolbox
-cd /d C:\max4877654\ERG4901-rPPG
+cd /d D:\path\to\ERG4901-rPPG   REM 改成你的实际仓库目录
 python app\server.py
 ```
 （如果你开的就是 Anaconda Prompt，第一行换成 `conda activate rppg-toolbox` 即可。）
@@ -115,7 +115,7 @@ python app\server.py
 
 ```bat
 conda activate rppg-toolbox
-cd /d C:\max4877654\ERG4901-rPPG
+cd /d D:\path\to\ERG4901-rPPG   REM 改成你的实际仓库目录
 python -m unittest discover -s tests -v
 python app\server.py --self-test
 python scripts\validate_live_contracts.py
