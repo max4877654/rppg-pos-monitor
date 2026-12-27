@@ -32,6 +32,8 @@ Following Wang et al. (2017) and the `POS_WANG.py` / `post_process.py` conventio
 
 ## 3. Live monitor architecture (`src/rppg_monitor/` + `app/`)
 
+**Note on differences from offline `pos_from_rgb`:** the live `src/rppg_monitor/pos.py` uses (a) **overlap-add mean** (`H / overlap_count`) instead of raw overlap-add sum, which removes the right-edge amplitude ramp on the most recent 1.6 s of a causal buffer, and (b) a **Hann window** in `periodogram` with adaptive concentration half-width `max(6 bpm, 2.2 * bin_spacing_bpm)` to reduce spectral leakage. `scripts/run_osf_pos.py` intentionally keeps the original rPPG-Toolbox sum + boxcar conventions so reported OSF benchmark numbers remain unchanged.
+
 ### 3.1 Skin region tracking (`tracker.py`)
 
 - OpenCV Haar cascade `haarcascade_frontalface_default.xml` bundled in `cv2.data.haarcascades` (no network download).
@@ -39,9 +41,9 @@ Following Wang et al. (2017) and the `POS_WANG.py` / `post_process.py` conventio
 - Candidate selection prefers highest IoU with the current box (tie-break by area) so it locks onto one person instead of jumping to background faces.
 - Box smoothing with exponential moving average (`alpha = 0.35`); box retained up to `max_hold_s = 0.6 s` after last positive detection before declaring `face_found = False`.
 - Three relative patches inside the face box `(x, y, w, h)`:
-  - Forehead: centre `(0.50, 0.17)`, size `(0.32, 0.09)` — above eyebrows/glasses rims.
-  - Left cheek (image left): centre `(0.27, 0.63)`, size `(0.18, 0.13)` — below eyeglass lenses.
-  - Right cheek (image right): centre `(0.73, 0.63)`, size `(0.18, 0.13)`.
+  - Forehead: centre `(0.50, 0.17)`, size `(0.36, 0.11)` — above eyebrows/glasses rims.
+  - Left cheek (image left): centre `(0.26, 0.64)`, size `(0.21, 0.15)` — below eyeglass lenses, clear of nose bridge.
+  - Right cheek (image right): centre `(0.74, 0.64)`, size `(0.21, 0.15)`.
 - YCrCb skin gate per pixel: `Cr in [133, 178]`, `Cb in [77, 127]` (OpenCV channel order: channel 1 = Cr, channel 2 = Cb). Pixels passing the mask are averaged per patch; fallback to patch median colour when fewer than 15% pass.
 - `skin_ratio` is the mean fraction of skin-mask pixels across the three patches; `motion` is mean absolute luminance difference on a downscaled frame proxy.
 
@@ -52,13 +54,27 @@ Following Wang et al. (2017) and the `POS_WANG.py` / `post_process.py` conventio
 - Continuity guard: buffer is cleared only when `t_now - last_t > 2.0 s` or timestamps go non-monotonic (`t_now <= last_t`). This 2.0 s threshold was calibrated during browser testing: occluded windows occasionally delivered 0.5–0.6 s frame hiccups, which previously wiped 8 s of good signal before warm-up could finish.
 - Irregular wall-clock timestamps are resampled linearly onto a uniform `t_uniform` grid at `fs_grid = clip(measured_fps, 10, 30)` Hz, then run through the same `pos_from_rgb` core. Unlike offline scripts, only past and present samples are used.
 
-### 3.3 Quality gate calibration
+### 3.3 Two-stage acquire → track state machine and calibration (`realtime.py`)
 
-Thresholds (`POOR_MIN_CONC = 0.33`, `POOR_MIN_SNR = 11.0`, `GOOD_MIN_CONC = 0.40`, `GOOD_MIN_SNR = 13.0`) were set from:
-- **Clean real facial traces** (UBFC-rPPG subject 1 ROI mean RGB): clean 10–12 s windows scored `peak_concentration ~0.40–0.68` and `SNR ~13–21 dB`.
-- **Synthetic noise controls** (200 white-noise and 200 illumination-flicker noise sequences at 15 Hz): pure Gaussian noise has median `conc ~0.23` and `SNR ~9.5 dB` in the 48–180 bpm search band. Note that a narrow search band alone has few independent FFT bins, so noise can occasionally reach `SNR 11–13 dB` — hence both metrics plus motion/skin/darkness checks are combined.
+**Why two stages:** live testing by the owner showed occasional accurate readings (`conc ~0.2`, `SNR ~8.5 dB` in old pipeline) interleaved with long stretches of `LOW`. Pure single-frame wide-band re-search every 66 ms causes flicker between HR and `--`. Following standard oximeter logic (and ECE lock-loop intuition):
 
-Honest limitation: `fair` tier still displays a numeric estimate (flagged yellow). Concentration is computed over `±half_width_bpm = 5 bpm` around the FFT peak, and resolution depends on `nfft` zero-padding (interpolation, not true independent frequency resolution).
+1. **Acquisition (`mode="acquire"`)**:
+   - Computes **both** POS BVP and Green-channel band-passed BVP, and estimates wide-band (`0.8–3.0 Hz` = 48–180 bpm) spectrum for each.
+   - Picks whichever trace has higher SNR and requires `peak_concentration >= 0.58` **and** `snr_db >= 11.0`.
+   - Shared preconditions: `mean_green >= 28` (not too dark), `motion <= 5.5` (not moving hard), `skin_ratio >= 0.15`.
+2. **Tracking (`mode="track"`)**:
+   - Searches only a narrow **±18 bpm** band around current `locked_hr` on both POS and Green traces (picks higher SNR) and computes **narrow peak power vs. WIDE-band (48–180 bpm) median noise power** (`narrow_track_hr_snr`). (Using a narrow-band median denominator caused peak-lobe leakage to inflate the noise floor and underestimated track SNR.) Requires track `SNR >= 11.5 dB` (or `14 dB` for GOOD badge) and physiologic step limit `|candidate_hr - locked_hr| <= 12 bpm`.
+   - Smooths with EMA: `locked_hr <- 0.7 * locked_hr + 0.3 * candidate`.
+3. **Holding (`mode="holding"`) via leaky-debt budget**:
+   - Each failed narrow-track frame (or motion/darkness precondition fail) adds `dt` to `lock_debt_s`; each passing track frame subtracts `2 * dt` (floored at 0).
+   - While `lock_debt_s < 3.5 s`, keeps displaying `round(locked_hr, 1)` with badge **HOLDING** and a message stating seconds until lock drop. Sustained pure noise has narrow `SNR >= 11.5` pass rate well below 1/3, so debt grows monotonically and forces lock drop; clean real signal (track SNR ~17–20 dB on UBFC) passes nearly every frame and keeps debt near zero.
+4. **Lock reset**: manual reset, face loss > 2 s / timestamp discontinuity, or debt exhaustion clears lock back to acquisition.
+
+Calibration evidence (250 noise segments: half white Gaussian noise, half illumination drift; 150 clean pulse segments):
+- Wide acquisition `conc >= 0.58, SNR >= 11` on POS-only: noise pass **~1.2–2.4%** vs clean pulse pass **~99%**.
+- Adding POS-or-Green selector was tested under chrominance stress: with warm/red-heavy illumination (`pulse RGB ratio 2.0 : 1.0 : 0.5`, simulating warm indoor light white-balance shift) POS-only acquisition dropped to **16/60 (27%)**, while the POS/Green selector achieved **60/60 (100%)** with median HR error **1.0 bpm** (and 2.4% noise false acquisition). Similarly for non-standard blue-shifted pulse vectors POS-only dropped to **10%** vs **100%** for the selector.
+
+Limitations (kept honest): concentration uses Hann-window periodogram with `nfft` zero-padding (spectral interpolation, not new independent resolution); `HOLDING` displays a held estimate that may be up to ~3.5 s old during signal dropouts.
 
 ## 4. Browser and local HTTP pitfalls (measured, with fixes)
 
@@ -71,7 +87,7 @@ Measured via Chrome DevTools Protocol on Microsoft Edge in an occluded Windows R
 
 ## 5. Verification evidence summary
 
-- Unit tests (`python -m unittest discover -s tests -v`): 6 tests covering clean sinusoid POS accuracy, 68 bpm clean pulse tracking, white-noise rejection (≤3/20 false positives), 5 s gap buffer reset, missing-face flag honesty, and ROI geometry inside face box.
+- Unit tests (`python -m unittest discover -s tests -v`): 7 tests covering clean sinusoid POS accuracy, 68 bpm clean pulse tracking, white-noise rejection, 5 s gap buffer reset, missing-face flag honesty, lock bridging of a 1.2 s dip plus drop-lock on 15 s sustained pure noise, and ROI geometry inside face box.
 - HTTP self-test (`python app/server.py --self-test`): `/api/health`, static index, JPEG decode + gating on blank frame, `/api/reset` all pass.
 - Direct HTTP pipeline test on UBFC uncompressed frames encoded to JPEG in memory: 6/6 sampled post-warmup windows produced readings with mean absolute difference **1.28 bpm** against interpolated oximeter reference (10–12 s overlapping windows on one stationary 20 s clip — an end-to-end plumbing check, **not** a benchmark MAE).
 - Real Edge browser tests (CDP, zero console errors, Stop button verified to stop tracks):

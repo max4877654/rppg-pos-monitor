@@ -82,6 +82,53 @@ class TestRealtimeGate(unittest.TestCase):
         self.assertFalse(out["face_found"])
         self.assertIsNone(out["hr_bpm"])
 
+    def test_lock_bridges_brief_dip_but_drops_on_sustained_noise(self):
+        fs = 15.0
+        rng = np.random.default_rng(7)
+        est = RealTimePOSEstimator()
+        # 1) Acquire clean 72 bpm pulse
+        t = 0.0
+        out = None
+        for k in range(int(14 * fs)):
+            t = k / fs
+            p = np.sin(2 * np.pi * 1.2 * t)
+            rgb = 130.0 + p * np.array([0.9, 1.9, 1.1]) + rng.normal(0, 0.15, 3)
+            out = est.update(t, {"face_found": True, "rgb": list(rgb), "motion": 0.2, "skin_ratio": 0.9})
+        self.assertIsNotNone(out["hr_bpm"], "Expected clean pulse to acquire lock")
+        self.assertLess(abs(out["hr_bpm"] - 72.0), 5.0)
+
+        # 2) Brief ~1.2 s weak-signal dip: should mostly hold instead of immediately flashing '--'
+        held_count = 0
+        dip_frames = int(1.2 * fs)
+        for k in range(dip_frames):
+            t += 1.0 / fs
+            rgb = rng.normal(130.0, 1.5, 3)
+            out = est.update(t, {"face_found": True, "rgb": list(rgb), "motion": 0.4, "skin_ratio": 0.9})
+            if out["hr_bpm"] is not None:
+                held_count += 1
+        self.assertGreaterEqual(held_count / dip_frames, 0.8, "Lock did not bridge a 1.2 s brief dip")
+
+        # 3) Sustained pure noise: because a 12 s sliding window still contains ~8 s of clean
+        #    pulse right after noise starts, plus hold-budget time, full drop takes ~20 s.
+        #    Feed 30 s and require lock to drop into '--' well before the end, and that the
+        #    final 5 s of pure noise end with withheld readings (no persistent noise lock).
+        last_five_seconds_withheld = 0
+        total_noise_frames = int(30 * fs)
+        tail_start = total_noise_frames - int(5 * fs)
+        first_withheld_idx = None
+        for k in range(total_noise_frames):
+            t += 1.0 / fs
+            rgb = rng.normal(130.0, 2.0, 3)
+            out = est.update(t, {"face_found": True, "rgb": list(rgb), "motion": 0.4, "skin_ratio": 0.9})
+            withheld = out["quality"] == "poor" and out["hr_bpm"] is None
+            if withheld and first_withheld_idx is None:
+                first_withheld_idx = k
+            if k >= tail_start and withheld:
+                last_five_seconds_withheld += 1
+        self.assertIsNotNone(first_withheld_idx, "Monitor never dropped lock during sustained noise")
+        self.assertLess(first_withheld_idx, total_noise_frames - int(5 * fs), "Lock dropped too late")
+        self.assertGreater(last_five_seconds_withheld, 0.9 * int(5 * fs), "Final 5 s of pure noise should be withheld")
+
 
 class TestTrackerGeometry(unittest.TestCase):
     def test_rois_inside_face_box(self):

@@ -200,11 +200,13 @@
     const q = d.quality || "warming";
     const badge = $("qualityBadge");
     badge.className = "badge " + q;
-    badge.textContent = q === "good" ? "GOOD" : q === "fair" ? "FAIR" : q === "poor" ? "LOW · WITHHELD" : "WARMING UP";
+    badge.textContent = d.mode === "holding" ? "HOLDING" : (q === "good" ? "GOOD" : q === "fair" ? "FAIR" : q === "poor" ? "LOW · WITHHELD" : "WARMING UP");
 
     const hr = d.hr_bpm;
     $("hrValue").textContent = hr === null || hr === undefined ? "--" : Number(hr).toFixed(0);
     $("hrMessage").textContent = d.message || "";
+    const srcText = d.signal_source === "green" ? "Green channel" : d.signal_source === "pos" ? "POS" : "--";
+    $("methodTag").textContent = `Signal source: ${srcText} · Mode: ${d.mode || "idle"} · Face green level: ${d.mean_green || "--"}`;
 
     $("mBuffer").textContent = (d.buffer_s || 0).toFixed(1) + " s";
     $("mFs").textContent = d.fs ? d.fs.toFixed(1) + " Hz" : "-- Hz";

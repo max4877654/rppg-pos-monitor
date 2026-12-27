@@ -69,6 +69,7 @@
           <span class="hr-unit">bpm</span>
         </div>
         <p id="hrMessage" class="hr-message">Start the camera and hold still for ~10 s to build a clean signal buffer.</p>
+        <p id="methodTag" class="method-tag">Signal source: -- &middot; Mode: idle</p>
         <div id="refCompare" class="ref-compare" hidden></div>
       </div>
 
@@ -82,8 +83,8 @@
       </div>
 
       <div class="gate-box">
-        <h3>Why readings are sometimes withheld</h3>
-        <p>Remote PPG signals are tiny (&lt;1% intensity change). Motion, dim light or non-periodic noise easily produce plausible-looking but wrong numbers. This monitor refuses to guess when signal quality is poor (peak concentration &lt; 0.33, spectral SNR &lt; 11 dB, high motion or occluded skin) and shows <strong>--</strong> instead.</p>
+        <h3>How lock and withholding work</h3>
+        <p>It compares POS and Green-channel signals and locks only when periodicity is strong (peak concentration &ge; 0.58, SNR &ge; 11 dB). Once locked, it tracks a narrow &plusmn;18 bpm band and <strong>bridges brief dips for ~3.5 s</strong> (marked HOLDING) instead of flashing <strong>--</strong>. Persistent weak signal, large motion, darkness or face loss drops the lock and withholds the number.</p>
       </div>
     </section>
 

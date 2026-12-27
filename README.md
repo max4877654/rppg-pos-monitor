@@ -11,29 +11,34 @@ A self-contained implementation of **remote photoplethysmography (rPPG)** heart-
 
 ## 1. Quick start — live webcam monitor
 
+**Chinese step-by-step guide from scratch: [`docs/QUICKSTART.zh-CN.md`](docs/QUICKSTART.zh-CN.md)** (从零配置环境、双击启动、指标解释与故障排查).
+
 Requirements: Python 3.10+ and a webcam. Only `numpy`, `scipy` and `opencv-python` are needed (the web server uses Python's built-in `http.server`, no Flask required).
 
 ```bash
-# (Recommended) create an isolated environment
+# (Recommended) create an isolated environment in Anaconda Prompt / CMD
 conda create -n rppg-monitor python=3.10 -y
 conda activate rppg-monitor
-pip install -r requirements.txt
+cd /d <path-to-repo>
+python -m pip install -r requirements.txt
 
 # Start server and open the dashboard automatically at http://127.0.0.1:8765/
 python app/server.py
 ```
 
-On Windows you can also double-click **`run_webcam_app.bat`** after activating an environment that has `numpy`, `scipy` and `opencv-python`.
+**Double-click option on Windows:** **`run_webcam_app.bat`** automatically locates the `rppg-toolbox` or `rppg-monitor` Conda environment's `python.exe` (avoiding unrelated system PATH Pythons that lack OpenCV), checks imports, and keeps the console open on error so messages do not flash away.
 
 ### How to use the dashboard
 
 1. Click **Start Camera** and allow browser camera access. Sit ~50–70 cm from the webcam, facing steady room light (avoid strong backlight).
 2. The green box is the tracked face; the three cyan boxes are skin ROIs on the **forehead** and **left/right cheekbones below eyeglass rims**, filtered by a YCrCb skin-colour gate to exclude hair, eyebrows and frame edges.
 3. Hold still for **~10 s** while the 12-second sliding buffer warms up.
-4. Watch the quality badge:
-   - **GOOD** (green) — stable periodic signal (`peak concentration ≥ 0.40`, `spectral SNR ≥ 13 dB`, low motion).
-   - **FAIR** (yellow) — reading shown with caution.
-   - **LOW · WITHHELD** (red) — reading replaced by **`--`** when `peak concentration < 0.33`, `spectral SNR < 11 dB`, excessive motion, very dark ROI (`mean green < 28`) or poor skin coverage.
+4. Watch the quality badge (two-stage **acquire → track** lock):
+   - **Acquisition** compares POS and Green-channel traces and locks only when periodicity is strong (`peak concentration ≥ 0.58` and `spectral SNR ≥ 11 dB`).
+   - **GOOD** (green) — locked and tracking a narrow ±18 bpm band cleanly.
+   - **FAIR** (yellow) — locked but signal is moderate.
+   - **HOLDING** (yellow) — brief signal dip bridged by holding the last locked estimate (leaky budget up to **~3.5 s** before dropping lock).
+   - **LOW · WITHHELD** (red) — reading replaced by **`--`** when no lock is present and periodicity is weak, motion is high (`> 5.5`), ROI is very dark (`mean green < 28`) or skin coverage is poor.
 5. Optional **Oximeter PR** box: type a finger-oximeter reading to compare side-by-side. It is **never** fed into the algorithm and is labelled as manual/unsynchronised.
 6. Click **Stop** to release the camera immediately.
 
@@ -121,7 +126,7 @@ From `results/lighting_summary.json`. Fixed cheekbone ROI, locked manual exposur
 
 Key honest takeaways:
 
-- **All three conditions had low spectral peak concentration (0.11–0.19)** under our strict ±0.1 Hz-band concentration definition. All three would have been **withheld (`--`) by the live monitor's quality gate** (`conc < 0.33` threshold) rather than displayed as confident numbers — the quality gate was designed specifically in response to this kind of failure.
+- **All three conditions had low spectral peak concentration (0.11–0.19)** under their offline concentration metric, which is why quality gating matters. (Note: the live monitor later switched to overlap-mean POS + Hann window where concentrations are on a higher scale and the acquisition threshold is `conc ≥ 0.58`, so these offline numbers are not numerically comparable to live tiles.)
 - Dim full-clip HR (71.78 bpm) happened to sit near the pre-recording oximeter reading (68 bpm), but short 10 s windows jumped by SD **17.39 bpm**.
 - Colored produced a spurious **47.27 bpm** full-clip peak with window SD **22.03 bpm**. **Confounds:** Colored was not a pure wavelength ablation — brightness, contrast and glasses condition also differed, and PR reference was manual.
 
@@ -134,7 +139,7 @@ Key honest takeaways:
 | Face & ROI | Static frame-0 box or pre-extracted dataset ROI columns | Live Haar detection every 4 frames + IoU preference + EMA smoothing, 3 anatomical skin patches + YCrCb skin mask |
 | Filtering / causality | Offline zero-phase `filtfilt` on full trace | Causal 12 s sliding buffer of live observations, uniform-time interpolation, POS + band-pass on buffer only |
 | Continuity handling | N/A (fixed trace) | Resets buffer only after **> 2.0 s** gap or non-monotonic clock (short 0.5 s hiccups are interpolated, not discarded) |
-| Output policy | Computes HR regardless of quality | **Quality gate**: withholds `hr_bpm` (`--`) on weak periodicity, dark frame, motion or occlusion |
+| Output policy | Computes HR regardless of quality | **Two-stage lock + quality gate**: acquires best of POS / Green (conc ≥ 0.58, SNR ≥ 11 dB), tracks ±18 bpm with EMA smoothing and ~3.5 s hold budget, withholds (`--`) on sustained failure |
 
 Real-time browser and Windows HTTP pitfalls solved while building this (documented in `docs/METHODS.md`):
 

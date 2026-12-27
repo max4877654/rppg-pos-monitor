@@ -103,9 +103,9 @@ class FaceSkinTracker:
         # Forehead avoids hairline top and eyebrows/glasses (~0.35-0.5 fh)
         # Cheeks sit below eyeglass lenses (~0.58-0.70 fh)
         patches_rel = [
-            ("forehead", 0.50, 0.17, 0.32, 0.09),
-            ("cheek_l", 0.27, 0.63, 0.18, 0.13),
-            ("cheek_r", 0.73, 0.63, 0.18, 0.13),
+            ("forehead", 0.50, 0.17, 0.36, 0.11),
+            ("cheek_l", 0.26, 0.64, 0.21, 0.15),
+            ("cheek_r", 0.74, 0.64, 0.21, 0.15),
         ]
         roi_rects = []
         all_rgb_pixels = []
